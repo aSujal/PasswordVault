@@ -1,6 +1,6 @@
-<!--  Glass variant: an OS acrylic window (see Styles/Glass.axaml), and
+<!--  Frosted variant: an OS acrylic window (see Styles/Frosted.axaml), and
       surfaces that are flat, near-transparent fills separated by hairlines. Inherits Dark
-      (see ThemeService.Glass), so only keys that differ live here.  -->
+      (see ThemeService.Frosted), so only keys that differ live here.  -->
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!--  basic colors  -->
@@ -41,9 +41,9 @@
     <Color x:Key="TabItemsBackgroundColor">#0DFFFFFF</Color>
     <Color x:Key="LockScreenBackgroundColor">Transparent</Color>
 
-    <!--  glass-only surfaces, used by Styles/Glass.axaml and MainWindow  -->
-    <Color x:Key="GlassSurfaceColor">#0AFFFFFF</Color>
-    <Color x:Key="GlassSidebarColor">#26000000</Color>
+    <!--  frosted-only surfaces, used by Styles/Frosted.axaml and MainWindow  -->
+    <Color x:Key="FrostedSurfaceColor">#0AFFFFFF</Color>
+    <Color x:Key="FrostedSidebarColor">#26000000</Color>
 
     <CornerRadius x:Key="XlCornerRadius">12</CornerRadius>
     <BoxShadows x:Key="Shadow">0 16 48 -12 #99000000</BoxShadows>

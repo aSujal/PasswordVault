@@ -167,8 +167,43 @@ public partial class DocumentListViewModel : ViewModelBase
 
     partial void OnSelectedNodeChanged(DocumentFolderNode? value)
     {
+        NotifyListState();
         if (value != null) _ = ApplyQueryAsync();
     }
+
+    // Empty-state support: each empty case gets its own hint instead of a blank area.
+    public bool IsTrashView => SelectedNode?.PseudoKind == DocumentPseudoKind.Trash;
+    public bool IsListEmpty => Documents.Count == 0 && !IsSearching;
+    public bool IsNoMatches => IsListEmpty && !string.IsNullOrWhiteSpace(SearchText);
+    public bool IsTrashEmpty => IsListEmpty && !IsNoMatches && IsTrashView;
+    public bool IsFolderEmpty => IsListEmpty && !IsNoMatches && !IsTrashView;
+    public string CountText => (Documents.Count == 1 ? "1 document" : $"{Documents.Count} documents")
+        + (TotalSizeBytes > 0 ? $" · {Converters.FileSizeConverter.Format(TotalSizeBytes)}" : string.Empty);
+
+    partial void OnDocumentsChanged(ObservableCollection<VaultDocument>? oldValue, ObservableCollection<VaultDocument> newValue)
+    {
+        if (oldValue != null) oldValue.CollectionChanged -= OnDocumentsCollectionChanged;
+        newValue.CollectionChanged += OnDocumentsCollectionChanged;
+        NotifyListState();
+    }
+
+    private void OnDocumentsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => NotifyListState();
+    partial void OnIsSearchingChanged(bool value) => NotifyListState();
+    partial void OnSearchTextChanged(string? value) => NotifyListState();
+    partial void OnTotalSizeBytesChanged(long value) => NotifyListState();
+
+    private void NotifyListState()
+    {
+        OnPropertyChanged(nameof(IsTrashView));
+        OnPropertyChanged(nameof(IsListEmpty));
+        OnPropertyChanged(nameof(IsNoMatches));
+        OnPropertyChanged(nameof(IsTrashEmpty));
+        OnPropertyChanged(nameof(IsFolderEmpty));
+        OnPropertyChanged(nameof(CountText));
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = null;
     //todo
     public async Task AddDocumentAsync(string filePath, Guid? folderId)
     {

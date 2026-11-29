@@ -96,6 +96,7 @@ public partial class MainViewModel : ViewModelBase
         LoginCommand = new AsyncRelayCommand(HandleLoginAsync);
 
         CurrentViewModel = DashboardVM;
+        DashboardVM.ShowAllPasswordsRequested += (_, _) => NavigateTo(PasswordListVM);
 
         _authService.Authenticated += OnAuthenticated;
         _authService.Locked += OnLocked;
@@ -130,6 +131,8 @@ public partial class MainViewModel : ViewModelBase
         if (CurrentViewModel == target) return;
 
         CurrentViewModel = target;
+        // Deletes and category edits happen elsewhere, so the dashboard re-reads on every visit.
+        if (target == DashboardVM) DashboardVM.LoadDashboardDataCommand.Execute(null);
     }
     private async Task LockApplicationAsync()
     {

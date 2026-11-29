@@ -64,6 +64,14 @@ public partial class Password : ObservableObject
     [property: BsonIgnore]
     private string? _liveTwoFactorSecret;
 
+    // Plaintext shown while the user peeks at the password in the list; null means masked.
+    // Never persisted or serialized (sync sends Password objects as JSON).
+    [BsonIgnore]
+    [ObservableProperty]
+    [property: BsonIgnore]
+    [property: System.Text.Json.Serialization.JsonIgnore]
+    private string? _revealedPassword;
+
     // Current TOTP code and countdown, refreshed every second by PasswordListViewModel while
     // LiveTwoFactorSecret is set - lets the list show a live code instead of only on click.
     [BsonIgnore]
