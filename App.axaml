@@ -12,7 +12,7 @@
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceInclude x:Key="Light" Source="Themes/Light.axaml" />
                 <ResourceInclude x:Key="Dark" Source="Themes/Dark.axaml" />
-                <ResourceInclude x:Key="{x:Static services:ThemeService.Glass}" Source="Themes/Glass.axaml" />
+                <ResourceInclude x:Key="{x:Static services:ThemeService.Frosted}" Source="Themes/Frosted.axaml" />
             </ResourceDictionary.ThemeDictionaries>
             <converters:JoinConverter x:Key="JoinConverter" Separator=", " />
             <converters:TotpRingPathConverter x:Key="TotpRingPathConverter" />
@@ -29,7 +29,7 @@
 
     <Application.Styles>
         <shadui:ShadTheme />
-        <StyleInclude Source="Styles/Glass.axaml" />
+        <StyleInclude Source="Styles/Frosted.axaml" />
         <!--<StyleInclude Source="avares://ThemeEditor.Controls.ColorPicker/ColorPicker.axaml" />-->
         <!--<FluentTheme/>-->
     </Application.Styles>

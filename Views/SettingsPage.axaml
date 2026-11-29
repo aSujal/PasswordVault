@@ -14,269 +14,443 @@
   d:DesignWidth="800"
   x:DataType="vm:SettingsViewModel"
   mc:Ignorable="d">
+
+  <UserControl.Styles>
+    <!--  macOS-style settings: grouped rows, label and hint on the left, control on the right  -->
+    <Style Selector="shadui|Card.Group">
+      <Setter Property="Padding" Value="20,6" />
+    </Style>
+    <Style Selector="Grid.SettingRow">
+      <Setter Property="Margin" Value="0,12" />
+    </Style>
+    <Style Selector="TextBlock.RowTitle">
+      <Setter Property="FontSize" Value="14" />
+      <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+    <Style Selector="TextBlock.RowHint">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundLeadColor}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.SectionLabel">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Medium" />
+      <Setter Property="Foreground" Value="{DynamicResource ForegroundLeadColor}" />
+      <Setter Property="Margin" Value="4,0,0,8" />
+    </Style>
+    <Style Selector="Separator.RowDivider">
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <!--  theme picker: the active option is filled  -->
+    <Style Selector="Button.ThemeOption">
+      <Setter Property="MinWidth" Value="92" />
+    </Style>
+    <Style Selector="Button.ThemeOption.Active">
+      <Setter Property="Background" Value="{DynamicResource GhostColor}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource ForegroundLeadColor}" />
+    </Style>
+  </UserControl.Styles>
+
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-
-
-    <StackPanel Margin="24" Spacing="24">
+    <StackPanel
+      MaxWidth="860"
+      Margin="40,24,40,32"
+      Spacing="20">
       <TextBlock Classes="h2" Text="Settings" />
 
       <TabControl>
-        <!--  General Tab  -->
+        <!--  General  -->
         <TabItem Header="General">
-          <StackPanel Margin="0,16,0,0" Spacing="24">
-            <!--  Theme Settings  -->
-            <shadui:Card Padding="24">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="h4" Text="Appearance" />
-                  <SelectableTextBlock
-                    Classes="p"
-                    Opacity="0.6"
-                    Text="Customize the look and feel of the application." />
-                </StackPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="16">
-                  <Button Classes="Outline" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static services:AppTheme.Light}" ToolTip.Tip="Light">
-                    <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-sun" />
-                  </Button>
-                  <Button Classes="Outline" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static services:AppTheme.Dark}" ToolTip.Tip="Dark">
-                    <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-moon" />
-                  </Button>
-                  <Button Classes="Outline" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static services:AppTheme.System}" ToolTip.Tip="System">
-                    <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-desktop" />
-                  </Button>
-                  <Button Classes="Outline" Command="{Binding SetThemeCommand}" CommandParameter="{x:Static services:AppTheme.Glass}" ToolTip.Tip="Glass">
-                    <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-droplet" />
-                  </Button>
-                </StackPanel>
-              </StackPanel>
-            </shadui:Card>
-
-            <!--  Data Management  -->
-            <shadui:Card Padding="24">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="h4" Text="Data Management" />
-                  <TextBlock
-                    Classes="p"
-                    Opacity="0.6"
-                    Text="Manage your categories and vault data." />
-                </StackPanel>
-
-                <StackPanel DataContext="{Binding BackupSettingsVM}" Spacing="16">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <ToggleSwitch IsChecked="{Binding AutoBackupEnabled}" Theme="{DynamicResource SimpleToggleSwitchTheme}" />
-                    <StackPanel Spacing="2">
-                      <TextBlock Classes="p" Text="Auto Backup" FontWeight="SemiBold" />
-                      <TextBlock Classes="p" Opacity="0.6" FontSize="12" Text="Automatically back up your vault based on the schedule below" />
-                    </StackPanel>
+          <StackPanel Margin="0,20,0,0" Spacing="24">
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="APPEARANCE" />
+              <shadui:Card Classes="Group">
+                <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="RowTitle" Text="Theme" />
+                    <TextBlock Classes="RowHint" Text="System follows your Windows setting. Frosted blurs your desktop behind the window." />
                   </StackPanel>
-
-                  <StackPanel IsEnabled="{Binding AutoBackupEnabled}" IsVisible="{Binding AutoBackupEnabled}" Spacing="16">
-                    <Grid ColumnDefinitions="*,*">
-                      <StackPanel Grid.Column="0" Margin="0,0,8,0" Spacing="4">
-                        <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="Frequency" />
-                        <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding BackupFrequencyOptions}" SelectedIndex="{Binding SelectedBackupFrequencyIndex}" />
+                  <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <Button
+                      Classes="Outline ThemeOption"
+                      Classes.Active="{Binding IsSystemTheme}"
+                      Command="{Binding SetThemeCommand}"
+                      CommandParameter="{x:Static services:AppTheme.System}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-circle-half-stroke" />
+                        <TextBlock VerticalAlignment="Center" Text="System" />
                       </StackPanel>
-                      <StackPanel Grid.Column="1" Spacing="4">
-                        <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="Keep last N backups" />
-                        <NumericUpDown Minimum="1" Maximum="365" Value="{Binding BackupRetentionCount}" />
+                    </Button>
+                    <Button
+                      Classes="Outline ThemeOption"
+                      Classes.Active="{Binding IsLightTheme}"
+                      Command="{Binding SetThemeCommand}"
+                      CommandParameter="{x:Static services:AppTheme.Light}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-sun" />
+                        <TextBlock VerticalAlignment="Center" Text="Light" />
                       </StackPanel>
-                    </Grid>
+                    </Button>
+                    <Button
+                      Classes="Outline ThemeOption"
+                      Classes.Active="{Binding IsDarkTheme}"
+                      Command="{Binding SetThemeCommand}"
+                      CommandParameter="{x:Static services:AppTheme.Dark}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-moon" />
+                        <TextBlock VerticalAlignment="Center" Text="Dark" />
+                      </StackPanel>
+                    </Button>
+                    <Button
+                      Classes="Outline ThemeOption"
+                      Classes.Active="{Binding IsFrostedTheme}"
+                      Command="{Binding SetThemeCommand}"
+                      CommandParameter="{x:Static services:AppTheme.Frosted}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-snowflake" />
+                        <TextBlock VerticalAlignment="Center" Text="Frosted" />
+                      </StackPanel>
+                    </Button>
+                  </StackPanel>
+                </Grid>
+              </shadui:Card>
+            </StackPanel>
 
-                    <StackPanel Spacing="4">
-                      <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="Backup location" />
-                      <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Grid.Column="0" Margin="0,0,8,0" IsReadOnly="True" Text="{Binding BackupLocation}" />
-                        <Button Grid.Column="1" Classes="Outline" Click="BrowseBackupLocationButton_Click">
-                          <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-folder-open" />
-                        </Button>
-                      </Grid>
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="ORGANIZATION" />
+              <shadui:Card Classes="Group">
+                <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="RowTitle" Text="Categories" />
+                    <TextBlock Classes="RowHint" Text="Rename, recolor or remove the categories your passwords are sorted into." />
+                  </StackPanel>
+                  <Button
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Classes="Outline"
+                    Command="{Binding ManageCategoriesVM.OpenCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-tags" />
+                      <TextBlock Text="Manage Categories" />
                     </StackPanel>
+                  </Button>
+                </Grid>
+              </shadui:Card>
+            </StackPanel>
+          </StackPanel>
+        </TabItem>
 
-                    <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Grid.Column="0" VerticalAlignment="Center" Classes="p" FontSize="12" Opacity="0.6" Text="{Binding LastBackupText, StringFormat='Last backup: {0}'}" />
-                      <Button Grid.Column="1" Classes="Outline" Command="{Binding BackupNowCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                          <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-database" />
-                          <TextBlock Text="Backup Now" />
-                        </StackPanel>
-                      </Button>
-                    </Grid>
-                  </StackPanel>
-                </StackPanel>
-
-                <Button Classes="Outline" Command="{Binding ManageCategoriesVM.OpenCommand}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-tags" />
-                    <TextBlock Text="Manage Categories" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </shadui:Card>
-            <!--  Security  -->
-            <shadui:Card Padding="24">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="h4" Text="Security" />
-                  <TextBlock
-                    Classes="p"
-                    Opacity="0.6"
-                    Text="Change your master password. You need to know your current password." />
-                </StackPanel>
-
+        <!--  Security  -->
+        <TabItem Header="Security">
+          <StackPanel Margin="0,20,0,0">
+            <TextBlock Classes="SectionLabel" Text="MASTER PASSWORD" />
+            <shadui:Card Classes="Group">
+              <StackPanel Margin="0,12,0,16" Spacing="16">
+                <TextBlock Classes="RowHint" Text="Your master password encrypts the whole vault. It can't be recovered if you forget it, so keep a backup before changing it." />
                 <TextBox
-                  PasswordChar="•"
+                  shadui:ControlAssist.Label="Current master password"
                   Classes="PasswordReveal"
-                  Text="{Binding CurrentMasterPassword}"
-                  PlaceholderText="Current master password" />
+                  PasswordChar="•"
+                  Text="{Binding CurrentMasterPassword}" />
                 <TextBox
-                  PasswordChar="•"
+                  shadui:ControlAssist.Label="New master password"
                   Classes="PasswordReveal"
-                  Text="{Binding NewMasterPassword}"
-                  PlaceholderText="New master password (min. 8 characters)" />
+                  PasswordChar="•"
+                  PlaceholderText="At least 8 characters"
+                  Text="{Binding NewMasterPassword}" />
                 <TextBox
-                  PasswordChar="•"
+                  shadui:ControlAssist.Label="Confirm new master password"
                   Classes="PasswordReveal"
-                  Text="{Binding ConfirmNewMasterPassword}"
-                  PlaceholderText="Confirm new master password" />
-
-                <Button
-                  Classes="Primary"
-                  Command="{Binding ChangeMasterPasswordCommand}"
-                  IsEnabled="{Binding !IsChangingPassword}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <fa:FontAwesomeIcon Value="fa-solid fa-lock" />
-                    <TextBlock Text="Change Master Password" />
-                  </StackPanel>
-                </Button>
+                  PasswordChar="•"
+                  Text="{Binding ConfirmNewMasterPassword}" />
 
                 <Border
                   Padding="12"
-                  Background="{DynamicResource OutlineColor}"
+                  Background="{DynamicResource GhostColor}"
                   CornerRadius="8"
                   IsVisible="{Binding HasPasswordChangeResult}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <fa:FontAwesomeIcon
-                      IsVisible="{Binding PasswordChangeSuccess}"
                       Foreground="MediumSeaGreen"
+                      IsVisible="{Binding PasswordChangeSuccess}"
                       Value="fa-solid fa-check-circle" />
                     <fa:FontAwesomeIcon
-                      IsVisible="{Binding !PasswordChangeSuccess}"
                       Foreground="IndianRed"
+                      IsVisible="{Binding !PasswordChangeSuccess}"
                       Value="fa-solid fa-circle-xmark" />
                     <TextBlock Text="{Binding PasswordChangeStatus}" TextWrapping="Wrap" />
                   </StackPanel>
                 </Border>
+
+                <Button
+                  HorizontalAlignment="Right"
+                  Classes="Primary"
+                  Command="{Binding ChangeMasterPasswordCommand}"
+                  IsEnabled="{Binding !IsChangingPassword}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-lock" />
+                    <TextBlock Text="Change Master Password" />
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </shadui:Card>
+          </StackPanel>
+        </TabItem>
 
-            <!--  App Updates  -->
-            <shadui:Card Padding="24">
-              <StackPanel Spacing="16">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="h4" Text="App Updates" />
+        <!--  Backups  -->
+        <TabItem Header="Backups">
+          <StackPanel
+            Margin="0,20,0,0"
+            DataContext="{Binding BackupSettingsVM}"
+            Spacing="24">
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="BACKUP" />
+              <shadui:Card Classes="Group">
+                <StackPanel>
+                  <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="RowTitle" Text="Back up now" />
+                      <TextBlock Classes="RowHint" Text="{Binding LastBackupText, StringFormat='Last backup: {0}'}" />
+                    </StackPanel>
+                    <Button
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      Classes="Outline"
+                      Command="{Binding BackupNowCommand}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-database" />
+                        <TextBlock Text="Back Up Now" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
                   <TextBlock
-                    Classes="p"
-                    Opacity="0.6"
-                    Text="{Binding UpdateStatus}" />
+                    Margin="0,-4,0,12"
+                    Classes="RowHint"
+                    IsVisible="{Binding BackupStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                    Text="{Binding BackupStatus}" />
+                  <Separator Classes="RowDivider" />
+                  <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="RowTitle" Text="Backup folder" />
+                      <TextBlock
+                        Classes="RowHint"
+                        Text="{Binding BackupLocation}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap"
+                        ToolTip.Tip="{Binding BackupLocation}" />
+                    </StackPanel>
+                    <Button
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      Classes="Outline"
+                      Click="BrowseBackupLocationButton_Click">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-folder-open" />
+                        <TextBlock Text="Change…" />
+                      </StackPanel>
+                    </Button>
+                  </Grid>
                 </StackPanel>
+              </shadui:Card>
+            </StackPanel>
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <TextBlock VerticalAlignment="Center" Classes="p" Opacity="0.5" Text="Current Version: " />
-                  <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Classes="p" Text="{Binding CurrentVersion, StringFormat='v{0}'}" />
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="AUTOMATIC BACKUPS" />
+              <shadui:Card Classes="Group">
+                <StackPanel>
+                  <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                      <TextBlock Classes="RowTitle" Text="Back up automatically" />
+                      <TextBlock Classes="RowHint" Text="Saves an encrypted copy of your vault to the backup folder." />
+                    </StackPanel>
+                    <ToggleSwitch
+                      Grid.Column="1"
+                      VerticalAlignment="Center"
+                      IsChecked="{Binding AutoBackupEnabled}"
+                      Theme="{DynamicResource SimpleToggleSwitchTheme}" />
+                  </Grid>
+                  <StackPanel IsVisible="{Binding AutoBackupEnabled}">
+                    <Separator Classes="RowDivider" />
+                    <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                      <TextBlock
+                        VerticalAlignment="Center"
+                        Classes="RowTitle"
+                        Text="Frequency" />
+                      <ComboBox
+                        Grid.Column="1"
+                        Width="180"
+                        ItemsSource="{Binding BackupFrequencyOptions}"
+                        SelectedIndex="{Binding SelectedBackupFrequencyIndex}" />
+                    </Grid>
+                    <Separator Classes="RowDivider" />
+                    <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                      <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="RowTitle" Text="Keep" />
+                        <TextBlock Classes="RowHint" Text="Older backups are deleted once there are more than this many." />
+                      </StackPanel>
+                      <NumericUpDown
+                        Grid.Column="1"
+                        Width="180"
+                        VerticalAlignment="Center"
+                        FormatString="0"
+                        Maximum="365"
+                        Minimum="1"
+                        Value="{Binding BackupRetentionCount}" />
+                    </Grid>
+                  </StackPanel>
                 </StackPanel>
+              </shadui:Card>
+            </StackPanel>
+          </StackPanel>
+        </TabItem>
 
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                  <!-- Check Button -->
-                  <Button
-                    Classes="Outline"
-                    Command="{Binding CheckForUpdatesCommand}"
-                    IsEnabled="{Binding !IsChecking}"
-                    IsVisible="{Binding ShowCheckButton}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-rotate" />
-                      <TextBlock Text="Check for Updates" />
-                    </StackPanel>
-                  </Button>
+        <!--  Import & Export  -->
+        <TabItem Header="Import &amp; Export">
+          <views:ImportExportPage Margin="0,20,0,0" DataContext="{Binding ImportExportVM}" />
+        </TabItem>
 
-                  <!-- Download Button -->
-                  <Button
-                    Classes="Primary"
-                    Command="{Binding DownloadUpdateCommand}"
-                    IsEnabled="{Binding !IsChecking}"
-                    IsVisible="{Binding UpdateAvailable}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <fa:FontAwesomeIcon Value="fa-solid fa-download" />
-                      <TextBlock Text="Download Update" />
-                    </StackPanel>
-                  </Button>
+        <!--  AI Assistant  -->
+        <TabItem Header="AI Assistant">
+          <StackPanel Margin="0,20,0,0" DataContext="{Binding AiSettingsVM}">
+            <TextBlock Classes="SectionLabel" Text="AUTO-CATEGORIZATION" />
+            <shadui:Card Classes="Group">
+              <StackPanel>
+                <TextBlock
+                  Margin="0,12,0,4"
+                  Classes="RowHint"
+                  Text="{Binding Description}" />
+                <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                  <TextBlock
+                    VerticalAlignment="Center"
+                    Classes="RowTitle"
+                    Text="Provider" />
+                  <ComboBox
+                    Grid.Column="1"
+                    Width="240"
+                    ItemsSource="{Binding Providers}"
+                    SelectedItem="{Binding SelectedProvider}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="m:ProviderInfo">
+                        <TextBlock Text="{Binding Name}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
 
-                  <!-- Restart Button -->
-                  <Button
-                    Classes="Primary"
-                    Command="{Binding RestartToApplyCommand}"
-                    IsVisible="{Binding UpdateReadyToInstall}">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <fa:FontAwesomeIcon Value="fa-solid fa-circle-check" />
-                      <TextBlock Text="Restart to Apply Update" />
+                <StackPanel IsVisible="{Binding IsEnabled}">
+                  <Separator Classes="RowDivider" />
+                  <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                    <TextBlock
+                      VerticalAlignment="Center"
+                      Classes="RowTitle"
+                      Text="Model" />
+                    <TextBox
+                      Grid.Column="1"
+                      Width="240"
+                      PlaceholderText="{Binding SelectedProvider.DefaultModel}"
+                      Text="{Binding Model}" />
+                  </Grid>
+                  <StackPanel IsVisible="{Binding IsCloud}">
+                    <Separator Classes="RowDivider" />
+                    <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                      <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="RowTitle" Text="API key" />
+                        <TextBlock Classes="RowHint" Text="Stored encrypted with your vault." />
+                      </StackPanel>
+                      <TextBox
+                        Grid.Column="1"
+                        Width="240"
+                        Classes="PasswordReveal"
+                        PasswordChar="•"
+                        Text="{Binding ApiKey}" />
+                    </Grid>
+                  </StackPanel>
+                  <Separator Classes="RowDivider" />
+                  <Grid Classes="SettingRow" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock
+                        Classes="RowHint"
+                        IsVisible="{Binding !IsStatusError}"
+                        Text="{Binding Status}" />
+                      <TextBlock
+                        Classes="RowHint"
+                        Foreground="IndianRed"
+                        IsVisible="{Binding IsStatusError}"
+                        Text="{Binding Status}" />
                     </StackPanel>
-                  </Button>
+                    <Button
+                      Grid.Column="1"
+                      Classes="Outline"
+                      Command="{Binding DownloadModelCommand}"
+                      IsVisible="{Binding IsOllama}">
+                      <TextBlock Text="Download Model" />
+                    </Button>
+                    <Button
+                      Grid.Column="2"
+                      Classes="Outline"
+                      Command="{Binding TestCommand}">
+                      <TextBlock Text="Test Connection" />
+                    </Button>
+                  </Grid>
                 </StackPanel>
               </StackPanel>
             </shadui:Card>
           </StackPanel>
         </TabItem>
 
-        <!--  Import & Export Tab  -->
-        <TabItem Header="Import &amp; Export">
-          <views:ImportExportPage Margin="0,16,0,0" DataContext="{Binding ImportExportVM}" />
-        </TabItem>
-
-        <!--  AI Assistant Tab  -->
-        <TabItem Header="AI Assistant">
-          <shadui:Card Margin="0,16,0,0" Padding="24" DataContext="{Binding AiSettingsVM}">
-            <StackPanel Spacing="16">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="h4" Text="Auto-Categorization" />
-                <TextBlock Classes="p" Opacity="0.6" Text="{Binding Description}" TextWrapping="Wrap" />
-              </StackPanel>
-
-              <StackPanel Spacing="4">
-                <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="Provider" />
-                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Providers}" SelectedItem="{Binding SelectedProvider}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="m:ProviderInfo">
-                      <TextBlock Text="{Binding Name}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </StackPanel>
-
-              <StackPanel IsVisible="{Binding IsEnabled}" Spacing="16">
-                <StackPanel Spacing="4">
-                  <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="Model" />
-                  <TextBox PlaceholderText="{Binding SelectedProvider.DefaultModel}" Text="{Binding Model}" />
+        <!--  About  -->
+        <TabItem Header="About">
+          <StackPanel Margin="0,20,0,0">
+            <TextBlock Classes="SectionLabel" Text="UPDATES" />
+            <shadui:Card Classes="Group">
+              <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Classes="RowTitle" Text="{Binding CurrentVersion, StringFormat='PasswordVault v{0}'}" />
+                  <TextBlock Classes="RowHint" Text="{Binding UpdateStatus}" />
                 </StackPanel>
-
-                <StackPanel IsVisible="{Binding IsCloud}" Spacing="4">
-                  <TextBlock Classes="p" FontSize="12" Opacity="0.6" Text="API key" />
-                  <TextBox Classes="PasswordReveal" PasswordChar="•" Text="{Binding ApiKey}" />
+                <StackPanel
+                  Grid.Column="1"
+                  VerticalAlignment="Center"
+                  Orientation="Horizontal"
+                  Spacing="8">
+                  <Button
+                    Classes="Outline"
+                    Command="{Binding CheckForUpdatesCommand}"
+                    IsEnabled="{Binding !IsChecking}"
+                    IsVisible="{Binding ShowCheckButton}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-rotate" />
+                      <TextBlock Text="Check for Updates" />
+                    </StackPanel>
+                  </Button>
+                  <Button
+                    Classes="Primary"
+                    Command="{Binding DownloadUpdateCommand}"
+                    IsEnabled="{Binding !IsChecking}"
+                    IsVisible="{Binding UpdateAvailable}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-download" />
+                      <TextBlock Text="Download Update" />
+                    </StackPanel>
+                  </Button>
+                  <Button
+                    Classes="Primary"
+                    Command="{Binding RestartToApplyCommand}"
+                    IsVisible="{Binding UpdateReadyToInstall}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-circle-check" />
+                      <TextBlock Text="Restart to Update" />
+                    </StackPanel>
+                  </Button>
                 </StackPanel>
-
-                <Grid ColumnDefinitions="*,Auto,Auto">
-                  <TextBlock Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center" Classes="p" FontSize="12" Opacity="0.6" IsVisible="{Binding !IsStatusError}" Text="{Binding Status}" TextWrapping="Wrap" />
-                  <TextBlock Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center" Classes="p" FontSize="12" Foreground="IndianRed" IsVisible="{Binding IsStatusError}" Text="{Binding Status}" TextWrapping="Wrap" />
-                  <Button Grid.Column="1" Margin="0,0,8,0" Classes="Outline" Command="{Binding DownloadModelCommand}" IsVisible="{Binding IsOllama}">
-                    <TextBlock Text="Download Model" />
-                  </Button>
-                  <Button Grid.Column="2" Classes="Outline" Command="{Binding TestCommand}">
-                    <TextBlock Text="Test" />
-                  </Button>
-                </Grid>
-              </StackPanel>
-            </StackPanel>
-          </shadui:Card>
+              </Grid>
+            </shadui:Card>
+          </StackPanel>
         </TabItem>
       </TabControl>
     </StackPanel>

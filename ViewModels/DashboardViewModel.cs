@@ -14,13 +14,15 @@ namespace PasswordVault.ViewModels;
 
 public partial class DashboardViewModel : ViewModelBase
 {
-    private const int DotCount = 24;
-
     private readonly IPasswordService _passwordService;
     private readonly ICategoryService _categoryService;
     private readonly IDocumentService _documentService;
     private readonly IDocumentFolderService _folderService;
     private readonly ICryptoService _cryptoService;
+    private readonly PasswordListViewModel _passwordList;
+
+    // Raised for "View all": MainViewModel owns navigation.
+    public event EventHandler? ShowAllPasswordsRequested;
 
     [ObservableProperty] private int _totalPasswords;
     [ObservableProperty] private int _favoritePasswords;
@@ -37,10 +39,14 @@ public partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private string _healthColor = "#22C55E";
     [ObservableProperty] private string _healthLabel = string.Empty;
 
-    // One opacity per dot: the two-factor card fills a fixed row of dots by coverage, so it
-    // reads the same for 10 passwords or 1000.
-    [ObservableProperty] private ObservableCollection<double> _twoFactorDots = [];
     [ObservableProperty] private int _twoFactorPercent;
+    [ObservableProperty] private double _twoFactorFraction;
+
+    // Weak or reused entries, worst first, so the dashboard says what to fix and not just how many.
+    [ObservableProperty] private ObservableCollection<AttentionItem> _needsAttention = [];
+    [ObservableProperty] private int _attentionCount;
+    [ObservableProperty] private bool _isVaultEmpty;
+    [ObservableProperty] private bool _isLoaded;
 
     [ObservableProperty] private ObservableCollection<StrengthBucket> _strengthBuckets = [];
     [ObservableProperty] private ObservableCollection<Password> _recentPasswords = [];
@@ -54,16 +60,30 @@ public partial class DashboardViewModel : ViewModelBase
         ICategoryService categoryService,
         IDocumentService documentService,
         IDocumentFolderService folderService,
-        IAuthService authService)
+        IAuthService authService,
+        PasswordListViewModel passwordList,
+        AddPasswordDialogViewModel addPasswordViewModel)
     {
         _passwordService = passwordService;
         _cryptoService = cryptoService;
         _categoryService = categoryService;
         _documentService = documentService;
         _folderService = folderService;
+        _passwordList = passwordList;
 
         authService.Authenticated += (_, _) => _ = LoadDashboardDataAsync();
+        addPasswordViewModel.PasswordAddedSuccessfully += (_, _) => _ = LoadDashboardDataAsync();
+        addPasswordViewModel.PasswordUpdatedSuccessfully += (_, _) => _ = LoadDashboardDataAsync();
     }
+
+    [RelayCommand]
+    private Task AddPassword() => _passwordList.ShowAddPasswordDialog();
+
+    [RelayCommand]
+    private void OpenPassword(Password? password) => _passwordList.EditPasswordCommand.Execute(password);
+
+    [RelayCommand]
+    private void ShowAllPasswords() => ShowAllPasswordsRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private async Task LoadDashboardDataAsync()
@@ -101,8 +121,20 @@ public partial class DashboardViewModel : ViewModelBase
 
             TwoFactorCount = passwords.Count(p => !string.IsNullOrEmpty(p.TwoFactorSecret));
             TwoFactorPercent = TotalPasswords == 0 ? 0 : (int)Math.Round(100.0 * TwoFactorCount / TotalPasswords);
-            var filled = (int)Math.Round(DotCount * TwoFactorPercent / 100.0);
-            TwoFactorDots = new ObservableCollection<double>(Enumerable.Range(0, DotCount).Select(i => i < filled ? 1.0 : 0.15));
+            TwoFactorFraction = TwoFactorPercent / 100.0;
+
+            var attention = passwords
+                .Select((p, i) => (Password: p, Level: levels[i], Reused: plaintexts[i] != null && reusedTexts.Contains(plaintexts[i]!)))
+                .Where(x => IsWeak(x.Level) || x.Reused)
+                .OrderByDescending(x => (x.Level == "Very Weak" ? 4 : 0) + (IsWeak(x.Level) ? 2 : 0) + (x.Reused ? 1 : 0))
+                .ThenBy(x => x.Password.Title)
+                .ToList();
+            AttentionCount = attention.Count;
+            NeedsAttention = new ObservableCollection<AttentionItem>(attention.Take(6).Select(x => new AttentionItem(
+                x.Password,
+                string.Join(" · ", new[] { IsWeak(x.Level) ? x.Level : null, x.Reused ? "Reused" : null }.Where(r => r != null)),
+                IsWeak(x.Level) ? "#F97316" : "#F59E0B")));
+            IsVaultEmpty = TotalPasswords == 0;
 
             (string Level, string Color)[] order =
                 [("Very Strong", "#22C55E"), ("Strong", "#84CC16"), ("Moderate", "#F59E0B"), ("Weak", "#F97316"), ("Very Weak", "#EF4444")];
@@ -127,6 +159,10 @@ public partial class DashboardViewModel : ViewModelBase
         {
             System.Diagnostics.Debug.WriteLine($"Error loading dashboard: {ex.Message}");
         }
+        finally
+        {
+            IsLoaded = true;
+        }
     }
 
     private string? TryDecrypt(string encrypted)
@@ -138,5 +174,7 @@ public partial class DashboardViewModel : ViewModelBase
 }
 
 public record CategoryStats(Category Category, int PasswordCount, double Fraction);
+
+public record AttentionItem(Password Password, string Reason, string Color);
 
 public record StrengthBucket(string Label, int Count, double Fraction, string Color);

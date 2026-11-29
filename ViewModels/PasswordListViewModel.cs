@@ -39,6 +39,8 @@ public partial class PasswordListViewModel : ViewModelBase
     [ObservableProperty]
     private int _activeFilterCount;
 
+    public ListViewOptions ViewOptions { get; } = ListViewOptions.Load();
+
     [ObservableProperty]
     private bool _isFilterActive;
 
@@ -285,6 +287,42 @@ public partial class PasswordListViewModel : ViewModelBase
         await ApplyFiltersAsync();
     }
 
+    // Empty-state support: the list shows a hint instead of a blank area when it has no rows.
+    public bool IsListEmpty => Passwords.Count == 0 && !IsSearching;
+    public bool IsNarrowed => !string.IsNullOrWhiteSpace(SearchText) || IsFilterActive;
+    public bool IsVaultEmpty => IsListEmpty && !IsNarrowed;
+    public bool IsNoMatches => IsListEmpty && IsNarrowed;
+    public string CountText => Passwords.Count == 1 ? "1 item" : $"{Passwords.Count} items";
+
+    partial void OnPasswordsChanged(ObservableCollection<Password>? oldValue, ObservableCollection<Password> newValue)
+    {
+        if (oldValue != null) oldValue.CollectionChanged -= OnPasswordsCollectionChanged;
+        newValue.CollectionChanged += OnPasswordsCollectionChanged;
+        NotifyListState();
+    }
+
+    private void OnPasswordsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => NotifyListState();
+    partial void OnIsSearchingChanged(bool value) => NotifyListState();
+    partial void OnSearchTextChanged(string? value) => NotifyListState();
+    partial void OnIsFilterActiveChanged(bool value) => NotifyListState();
+
+    private void NotifyListState()
+    {
+        OnPropertyChanged(nameof(IsListEmpty));
+        OnPropertyChanged(nameof(IsNarrowed));
+        OnPropertyChanged(nameof(IsVaultEmpty));
+        OnPropertyChanged(nameof(IsNoMatches));
+        OnPropertyChanged(nameof(CountText));
+    }
+
+    // ClearFilters raises FiltersApplied, which reloads the list with the now-empty search.
+    [RelayCommand]
+    private void ClearSearchAndFilters()
+    {
+        SearchText = null;
+        FilterViewModel.ClearFiltersCommand.Execute(null);
+    }
+
     [RelayCommand]
     public async Task ShowAddPasswordDialog()
     {
@@ -441,6 +479,38 @@ public partial class PasswordListViewModel : ViewModelBase
             password.IsFavorite = !password.IsFavorite;
             Console.WriteLine($"Error updating favorite status: {ex.Message}");
         }
+    }
+
+    // Shows the plaintext in the list for a short peek, then masks it again on its own.
+    // Concurrent so the button stays clickable (to hide early) while the auto-hide delay runs.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ToggleRevealPassword(Password password)
+    {
+        if (password.RevealedPassword != null)
+        {
+            password.RevealedPassword = null;
+            return;
+        }
+
+        string revealed;
+        try
+        {
+            revealed = await GetPasswordAsync(password.Id);
+        }
+        catch (Exception)
+        {
+            _toastManager.CreateToast("Couldn't Show Password")
+                .WithContent("The password could not be decrypted.")
+                .WithDelay(2)
+                .ShowError();
+            return;
+        }
+
+        password.RevealedPassword = revealed;
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        // A hide-and-show in the meantime decrypts a fresh string, so this only masks our own reveal.
+        if (ReferenceEquals(password.RevealedPassword, revealed))
+            password.RevealedPassword = null;
     }
 
     public Task<IEnumerable<Category>> GetCategoriesAsync() => _categoryService.GetAllCategoriesAsync();

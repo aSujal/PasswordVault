@@ -2,7 +2,10 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using PasswordVault.CustomIcons;
 using PasswordVault.Models;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
@@ -19,6 +22,44 @@ public partial class PasswordsPage : UserControl
     public PasswordsPage()
     {
         InitializeComponent();
+        // Land in the search box so typing filters straight away.
+        Loaded += (_, _) => this.FindControl<TextBox>("SearchBox")?.Focus();
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        {
+            var search = this.FindControl<TextBox>("SearchBox");
+            search?.Focus();
+            search?.SelectAll();
+            e.Handled = true;
+        }
+    }
+
+    // Double-clicking a row opens it, unless the double-click landed on one of the row's buttons.
+    private void PasswordRow_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not Control { DataContext: Password password } row || DataContext is not PasswordListViewModel viewModel) return;
+        for (var v = e.Source as Visual; v != null && v != row; v = v.GetVisualParent())
+            if (v is Button || (v is StyledElement el && el.Classes.Contains("Tappable"))) return;
+        viewModel.EditPasswordCommand.Execute(password);
+    }
+
+    private async void OpenWebsite_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Control { Tag: string url } || string.IsNullOrWhiteSpace(url)) return;
+        var candidate = url.Contains("://") ? url.Trim() : "https://" + url.Trim();
+        // Only web links: a stored URL must never launch a local file or another protocol handler.
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        {
+            if (DataContext is PasswordListViewModel vm)
+                vm._toastManager.CreateToast("Can't open link").WithContent("The saved website isn't a web address.").WithDelay(2).ShowError();
+            return;
+        }
+        var launcher = TopLevel.GetTopLevel(this)?.Launcher;
+        if (launcher != null) await launcher.LaunchUriAsync(uri);
     }
 
     /// <summary>
@@ -55,7 +96,7 @@ public partial class PasswordsPage : UserControl
     {
         try
         {
-            if (sender is Button button && button.Tag is string text)
+            if (sender is Control { Tag: string text })
             {
                 var topLevel = TopLevel.GetTopLevel(this);
                 var clipboard = topLevel?.Clipboard;
@@ -88,7 +129,7 @@ public partial class PasswordsPage : UserControl
     {
         try
         {
-            if (sender is Button button && button.Tag is Guid passwordId)
+            if (sender is Control { Tag: Guid passwordId })
             {
                 var topLevel = TopLevel.GetTopLevel(this);
                 var clipboard = topLevel?.Clipboard;

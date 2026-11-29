@@ -8,6 +8,7 @@
 	xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
 	xmlns:shadui="clr-namespace:ShadUI;assembly=ShadUI"
 	xmlns:vm="using:PasswordVault.ViewModels"
+	x:Name="Root"
 	d:DesignHeight="900"
 	d:DesignWidth="1300"
 	x:DataType="vm:DashboardViewModel"
@@ -24,16 +25,12 @@
 		</Style>
 		<!--  the one big number on a stat card  -->
 		<Style Selector="TextBlock.figure">
-			<Setter Property="FontSize" Value="44" />
+			<Setter Property="FontSize" Value="40" />
 			<Setter Property="FontWeight" Value="Light" />
-			<Setter Property="LineHeight" Value="48" />
+			<Setter Property="LineHeight" Value="44" />
 		</Style>
 		<Style Selector="TextBlock.caption">
 			<Setter Property="FontSize" Value="12" />
-			<Setter Property="Foreground" Value="{DynamicResource ForegroundLeadColor}" />
-		</Style>
-		<Style Selector="fa|FontAwesomeIcon.corner">
-			<Setter Property="FontSize" Value="14" />
 			<Setter Property="Foreground" Value="{DynamicResource ForegroundLeadColor}" />
 		</Style>
 		<Style Selector="ProgressBar.thin">
@@ -42,32 +39,86 @@
 			<Setter Property="Maximum" Value="1" />
 			<Setter Property="Background" Value="{DynamicResource BorderColor}" />
 		</Style>
+		<!--  a whole entry row is the click target; a Border, since ShadUI buttons have a fixed height  -->
+		<Style Selector="Border.EntryRow">
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="CornerRadius" Value="8" />
+			<Setter Property="Padding" Value="8,6" />
+			<Setter Property="Margin" Value="-8,0" />
+			<Setter Property="Cursor" Value="Hand" />
+		</Style>
+		<Style Selector="Border.EntryRow:pointerover">
+			<Setter Property="Background" Value="{DynamicResource GhostHoverColor}" />
+		</Style>
 	</UserControl.Styles>
 
 	<Grid
-		MaxWidth="1536"
-		Margin="40,16"
+		MaxWidth="1400"
+		Margin="40,24,40,0"
 		RowDefinitions="Auto,*">
-		<DockPanel Margin="0,0,0,16">
-			<Button
+		<DockPanel Margin="0,0,0,20">
+			<StackPanel
 				VerticalAlignment="Center"
-				Classes="Icon"
-				Command="{Binding LoadDashboardDataCommand}"
 				DockPanel.Dock="Right"
-				ToolTip.Tip="Refresh">
-				<fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-arrows-rotate" />
-			</Button>
+				Orientation="Horizontal"
+				Spacing="8">
+				<Button
+					Classes="Outline"
+					Command="{Binding LoadDashboardDataCommand}"
+					ToolTip.Tip="Refresh">
+					<fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-arrows-rotate" />
+				</Button>
+				<Button Classes="Primary" Command="{Binding AddPasswordCommand}">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-plus" />
+						<TextBlock Text="Add Password" />
+					</StackPanel>
+				</Button>
+			</StackPanel>
 			<StackPanel Spacing="2">
 				<TextBlock Classes="label" Text="{Binding Today}" />
 				<TextBlock Classes="h2" Text="Dashboard" />
 			</StackPanel>
 		</DockPanel>
 
-		<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+		<!--  Empty vault: one clear next step instead of a page of zeros  -->
+		<StackPanel
+			Grid.Row="1"
+			Margin="0,64,0,0"
+			HorizontalAlignment="Center"
+			VerticalAlignment="Top"
+			IsVisible="{Binding IsVaultEmpty}"
+			Spacing="10">
+			<fa:FontAwesomeIcon
+				FontSize="28"
+				Foreground="{DynamicResource ForegroundLeadColor}"
+				Value="fa-solid fa-shield-halved" />
+			<TextBlock
+				HorizontalAlignment="Center"
+				FontSize="15"
+				FontWeight="SemiBold"
+				Text="Your vault is empty" />
+			<TextBlock
+				HorizontalAlignment="Center"
+				Classes="caption"
+				Text="Add a login, and the dashboard will track how strong and unique your passwords are." />
+			<Button
+				Margin="0,8,0,0"
+				HorizontalAlignment="Center"
+				Classes="Primary"
+				Command="{Binding AddPasswordCommand}"
+				Content="Add your first password" />
+		</StackPanel>
+
+		<ScrollViewer
+			Grid.Row="1"
+			IsVisible="{Binding !IsVaultEmpty}"
+			VerticalScrollBarVisibility="Auto">
 			<Grid
+				Margin="0,0,0,24"
 				ColumnDefinitions="*,*,*,*"
 				ColumnSpacing="16"
-				RowDefinitions="Auto,Auto,Auto"
+				RowDefinitions="Auto,Auto,Auto,Auto"
 				RowSpacing="16">
 
 				<!--  Vault health  -->
@@ -78,18 +129,14 @@
 					Grid.ColumnSpan="2">
 					<Grid RowDefinitions="Auto,*">
 						<TextBlock Classes="label" Text="Vault health" />
-						<fa:FontAwesomeIcon HorizontalAlignment="Right" VerticalAlignment="Top" Classes="corner" Value="fa-solid fa-shield" />
-
 						<Grid
 							Grid.Row="1"
 							Margin="0,20,0,0"
 							VerticalAlignment="Center"
 							ColumnDefinitions="Auto,*"
 							ColumnSpacing="36">
-							<Panel Width="160" Height="160">
-								<Ellipse
-									Stroke="{DynamicResource BorderColor}"
-									StrokeThickness="10" />
+							<Panel Width="150" Height="150">
+								<Ellipse Stroke="{DynamicResource BorderColor}" StrokeThickness="10" />
 								<Arc
 									Margin="5"
 									StartAngle="-90"
@@ -100,7 +147,7 @@
 								<StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
 									<TextBlock
 										HorizontalAlignment="Center"
-										FontSize="44"
+										FontSize="40"
 										FontWeight="Light"
 										Text="{Binding HealthScore, StringFormat='{}{0}%'}" />
 									<TextBlock
@@ -118,13 +165,38 @@
 									FontSize="20"
 									FontWeight="SemiBold"
 									Text="{Binding HealthLabel}" />
-								<Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
-									<TextBlock Classes="caption" FontSize="13" Text="Strong and unique" />
-									<TextBlock Grid.Column="1" FontSize="13" Text="{Binding HealthyPasswords}" />
-									<TextBlock Grid.Row="1" Classes="caption" FontSize="13" Text="Weak" />
-									<TextBlock Grid.Row="1" Grid.Column="1" FontSize="13" Text="{Binding WeakPasswords}" />
-									<TextBlock Grid.Row="2" Classes="caption" FontSize="13" Text="Reused" />
-									<TextBlock Grid.Row="2" Grid.Column="1" FontSize="13" Text="{Binding ReusedPasswords}" />
+								<Grid
+									ColumnDefinitions="*,Auto"
+									RowDefinitions="Auto,Auto,Auto"
+									RowSpacing="10">
+									<TextBlock
+										Classes="caption"
+										FontSize="13"
+										Text="Strong and unique" />
+									<TextBlock
+										Grid.Column="1"
+										FontSize="13"
+										Text="{Binding HealthyPasswords}" />
+									<TextBlock
+										Grid.Row="1"
+										Classes="caption"
+										FontSize="13"
+										Text="Weak" />
+									<TextBlock
+										Grid.Row="1"
+										Grid.Column="1"
+										FontSize="13"
+										Text="{Binding WeakPasswords}" />
+									<TextBlock
+										Grid.Row="2"
+										Classes="caption"
+										FontSize="13"
+										Text="Reused" />
+									<TextBlock
+										Grid.Row="2"
+										Grid.Column="1"
+										FontSize="13"
+										Text="{Binding ReusedPasswords}" />
 								</Grid>
 							</StackPanel>
 						</Grid>
@@ -133,14 +205,20 @@
 
 				<!--  Passwords  -->
 				<shadui:Card Grid.Row="0" Grid.Column="2">
-					<Panel>
-						<fa:FontAwesomeIcon HorizontalAlignment="Right" VerticalAlignment="Top" Classes="corner" Value="fa-solid fa-key" />
-						<StackPanel Spacing="10">
-							<TextBlock Classes="label" Text="Passwords" />
-							<TextBlock Classes="figure" Text="{Binding TotalPasswords}" />
-							<TextBlock Classes="caption" Text="{Binding FavoritePasswords, StringFormat='{}{0} favorites'}" />
-						</StackPanel>
-					</Panel>
+					<StackPanel Spacing="8">
+						<TextBlock Classes="label" Text="Passwords" />
+						<TextBlock Classes="figure" Text="{Binding TotalPasswords}" />
+						<TextBlock Classes="caption" Text="{Binding FavoritePasswords, StringFormat='{}{0} favorites'}" />
+					</StackPanel>
+				</shadui:Card>
+
+				<!--  Documents  -->
+				<shadui:Card Grid.Row="1" Grid.Column="2">
+					<StackPanel Spacing="8">
+						<TextBlock Classes="label" Text="Documents" />
+						<TextBlock Classes="figure" Text="{Binding DocumentCount}" />
+						<TextBlock Classes="caption" Text="{Binding FolderCount, StringFormat='in {0} folders'}" />
+					</StackPanel>
 				</shadui:Card>
 
 				<!--  Two-factor coverage  -->
@@ -149,54 +227,193 @@
 					Grid.RowSpan="2"
 					Grid.Column="3">
 					<Grid RowDefinitions="Auto,*,Auto">
-						<fa:FontAwesomeIcon HorizontalAlignment="Right" VerticalAlignment="Top" Classes="corner" Value="fa-solid fa-user-shield" />
-						<StackPanel Spacing="10">
+						<StackPanel Spacing="8">
 							<TextBlock Classes="label" Text="Two-factor" />
 							<StackPanel Orientation="Horizontal" Spacing="6">
 								<TextBlock Classes="figure" Text="{Binding TwoFactorCount}" />
 								<TextBlock
-									Margin="0,0,0,8"
+									Margin="0,0,0,7"
 									VerticalAlignment="Bottom"
 									Classes="caption"
 									FontSize="14"
 									Text="{Binding TotalPasswords, StringFormat='/ {0}'}" />
 							</StackPanel>
-							<TextBlock Classes="caption" Text="{Binding TwoFactorPercent, StringFormat='{}{0}% of accounts use a one-time code'}" TextWrapping="Wrap" />
 						</StackPanel>
-						<ItemsControl Grid.Row="2" Margin="0,24,0,0" ItemsSource="{Binding TwoFactorDots}">
-							<ItemsControl.ItemsPanel>
-								<ItemsPanelTemplate>
-									<UniformGrid Columns="8" Rows="3" />
-								</ItemsPanelTemplate>
-							</ItemsControl.ItemsPanel>
-							<ItemsControl.ItemTemplate>
-								<DataTemplate x:DataType="x:Double">
-									<Ellipse
-										Width="10"
-										Height="10"
-										Margin="0,5"
-										Fill="{DynamicResource ForegroundColor}"
-										Opacity="{Binding}" />
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
+						<StackPanel Grid.Row="2" Spacing="8">
+							<ProgressBar
+								Classes="thin"
+								Foreground="{DynamicResource ForegroundColor}"
+								Value="{Binding TwoFactorFraction}" />
+							<TextBlock
+								Classes="caption"
+								Text="{Binding TwoFactorPercent, StringFormat='{}{0}% of accounts have a 2FA code saved'}"
+								TextWrapping="Wrap" />
+						</StackPanel>
 					</Grid>
 				</shadui:Card>
 
-				<!--  Documents  -->
-				<shadui:Card Grid.Row="1" Grid.Column="2">
-					<Panel>
-						<fa:FontAwesomeIcon HorizontalAlignment="Right" VerticalAlignment="Top" Classes="corner" Value="fa-solid fa-folder-open" />
-						<StackPanel Spacing="10">
-							<TextBlock Classes="label" Text="Documents" />
-							<TextBlock Classes="figure" Text="{Binding DocumentCount}" />
-							<TextBlock Classes="caption" Text="{Binding FolderCount, StringFormat='in {0} folders'}" />
+				<!--  Needs attention: the actionable part of vault health  -->
+				<shadui:Card
+					Grid.Row="2"
+					Grid.Column="0"
+					Grid.ColumnSpan="2">
+					<StackPanel Spacing="10">
+						<DockPanel>
+							<TextBlock
+								Classes="caption"
+								DockPanel.Dock="Right"
+								IsVisible="{Binding AttentionCount}"
+								Text="{Binding AttentionCount, StringFormat='{}{0} to fix'}" />
+							<TextBlock Classes="label" Text="Needs attention" />
+						</DockPanel>
+						<ItemsControl ItemsSource="{Binding NeedsAttention}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:AttentionItem">
+									<Border
+										Classes="EntryRow"
+										Tag="{Binding Password}"
+										Tapped="EntryRow_Tapped"
+										ToolTip.Tip="Open to change this password">
+										<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+											<Panel Width="30" Height="30">
+												<Border
+													Background="{Binding Password.Category.Color, FallbackValue=Gray}"
+													CornerRadius="8"
+													Opacity="0.18" />
+												<fa:FontAwesomeIcon
+													HorizontalAlignment="Center"
+													VerticalAlignment="Center"
+													FontSize="13"
+													Foreground="{Binding Password.Category.Color, FallbackValue=Gray}"
+													Value="{Binding Password.Category.Icon, FallbackValue='fa-solid fa-key'}" />
+											</Panel>
+											<StackPanel Grid.Column="1" VerticalAlignment="Center">
+												<TextBlock
+													FontSize="13"
+													FontWeight="SemiBold"
+													Text="{Binding Password.Title}"
+													TextTrimming="CharacterEllipsis" />
+												<TextBlock
+													Classes="caption"
+													Text="{Binding Password.Username}"
+													TextTrimming="CharacterEllipsis" />
+											</StackPanel>
+											<Border
+												Grid.Column="2"
+												Padding="6,2"
+												VerticalAlignment="Center"
+												BorderBrush="{Binding Color}"
+												BorderThickness="1"
+												CornerRadius="6">
+												<TextBlock
+													FontSize="11"
+													Foreground="{Binding Color}"
+													Text="{Binding Reason}" />
+											</Border>
+											<fa:FontAwesomeIcon
+												Grid.Column="3"
+												VerticalAlignment="Center"
+												FontSize="11"
+												Foreground="{DynamicResource ForegroundLeadColor}"
+												Value="fa-solid fa-file-pen" />
+										</Grid>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+						<StackPanel
+							Margin="0,8"
+							IsVisible="{Binding !AttentionCount}"
+							Orientation="Horizontal"
+							Spacing="10">
+							<fa:FontAwesomeIcon
+								FontSize="14"
+								Foreground="#22C55E"
+								Value="fa-solid fa-circle-check" />
+							<TextBlock
+								VerticalAlignment="Center"
+								Classes="caption"
+								FontSize="13"
+								Text="Nothing to fix. Every password is strong and unique." />
 						</StackPanel>
-					</Panel>
+					</StackPanel>
+				</shadui:Card>
+
+				<!--  Recently added  -->
+				<shadui:Card
+					Grid.Row="2"
+					Grid.Column="2"
+					Grid.ColumnSpan="2">
+					<StackPanel Spacing="10">
+						<DockPanel>
+							<Button
+								Padding="6,2"
+								Classes="Ghost"
+								Command="{Binding ShowAllPasswordsCommand}"
+								DockPanel.Dock="Right">
+								<StackPanel Orientation="Horizontal" Spacing="6">
+									<TextBlock Classes="caption" Text="View all" />
+									<fa:FontAwesomeIcon
+										FontSize="10"
+										Foreground="{DynamicResource ForegroundLeadColor}"
+										Value="fa-solid fa-arrow-right" />
+								</StackPanel>
+							</Button>
+							<TextBlock
+								VerticalAlignment="Center"
+								Classes="label"
+								Text="Recently added" />
+						</DockPanel>
+						<ItemsControl ItemsSource="{Binding RecentPasswords}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="m:Password">
+									<Border
+										Classes="EntryRow"
+										Tag="{Binding}"
+										Tapped="EntryRow_Tapped"
+										ToolTip.Tip="Open">
+										<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+											<Panel Width="30" Height="30">
+												<Border
+													Background="{Binding Category.Color, FallbackValue=Gray}"
+													CornerRadius="8"
+													Opacity="0.18" />
+												<fa:FontAwesomeIcon
+													HorizontalAlignment="Center"
+													VerticalAlignment="Center"
+													FontSize="13"
+													Foreground="{Binding Category.Color, FallbackValue=Gray}"
+													Value="{Binding Category.Icon, FallbackValue='fa-solid fa-key'}" />
+											</Panel>
+											<StackPanel Grid.Column="1" VerticalAlignment="Center">
+												<TextBlock
+													FontSize="13"
+													FontWeight="SemiBold"
+													Text="{Binding Title}"
+													TextTrimming="CharacterEllipsis" />
+												<TextBlock
+													Classes="caption"
+													Text="{Binding Username}"
+													TextTrimming="CharacterEllipsis" />
+											</StackPanel>
+											<TextBlock
+												Grid.Column="2"
+												VerticalAlignment="Center"
+												Classes="caption"
+												Text="{Binding CreatedAt, StringFormat='{}{0:MMM d}'}" />
+										</Grid>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</StackPanel>
 				</shadui:Card>
 
 				<!--  Strength breakdown  -->
-				<shadui:Card Grid.Row="2" Grid.Column="0">
+				<shadui:Card
+					Grid.Row="3"
+					Grid.Column="0"
+					Grid.ColumnSpan="2">
 					<StackPanel Spacing="14">
 						<TextBlock Classes="label" Text="Password strength" />
 						<ItemsControl ItemsSource="{Binding StrengthBuckets}">
@@ -222,9 +439,12 @@
 				</shadui:Card>
 
 				<!--  Categories  -->
-				<shadui:Card Grid.Row="2" Grid.Column="1">
+				<shadui:Card
+					Grid.Row="3"
+					Grid.Column="2"
+					Grid.ColumnSpan="2">
 					<StackPanel Spacing="14">
-						<TextBlock Classes="label" Text="Categories" />
+						<TextBlock Classes="label" Text="Top categories" />
 						<ItemsControl ItemsSource="{Binding CategoryStats}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate x:DataType="vm:CategoryStats">
@@ -247,53 +467,6 @@
 											Foreground="{Binding Category.Color}"
 											Value="{Binding Fraction}" />
 									</StackPanel>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</StackPanel>
-				</shadui:Card>
-
-				<!--  Recently added  -->
-				<shadui:Card
-					Grid.Row="2"
-					Grid.Column="2"
-					Grid.ColumnSpan="2">
-					<StackPanel Spacing="10">
-						<TextBlock Classes="label" Text="Recently added" />
-						<ItemsControl ItemsSource="{Binding RecentPasswords}">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate x:DataType="m:Password">
-									<Grid
-										Margin="0,4"
-										ColumnDefinitions="Auto,*,Auto"
-										ColumnSpacing="14">
-										<Border
-											Width="36"
-											Height="36"
-											Background="{DynamicResource GhostColor}"
-											CornerRadius="10">
-											<fa:FontAwesomeIcon
-												FontSize="16"
-												Foreground="{Binding Category.Color}"
-												Value="{Binding Category.Icon}" />
-										</Border>
-										<StackPanel Grid.Column="1" VerticalAlignment="Center">
-											<TextBlock
-												FontSize="13"
-												FontWeight="SemiBold"
-												Text="{Binding Title}"
-												TextTrimming="CharacterEllipsis" />
-											<TextBlock
-												Classes="caption"
-												Text="{Binding Username}"
-												TextTrimming="CharacterEllipsis" />
-										</StackPanel>
-										<TextBlock
-											Grid.Column="2"
-											VerticalAlignment="Center"
-											Classes="caption"
-											Text="{Binding CreatedAt, StringFormat='{}{0:MMM d}'}" />
-									</Grid>
 								</DataTemplate>
 							</ItemsControl.ItemTemplate>
 						</ItemsControl>

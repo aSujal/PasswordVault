@@ -1,0 +1,32 @@
+<!--  Frosted styling that colors alone can't express. MainWindow carries the "Frosted" class while
+      ThemeService.Frosted is the active theme variant, so none of this touches Light/Dark.  -->
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shadui="clr-namespace:ShadUI;assembly=ShadUI">
+
+    <!--  the desktop shows through, blurred by the OS, under a neutral dark tint. The tint has to
+          stay dense: whatever sits behind the window decides the backdrop, and with a light window
+          behind a thin tint the light text washes out. The client area stays extended like in the
+          other themes: ShadUI's resize grips and maximized sizing depend on it.
+          MainWindow also switches text to grayscale antialiasing here (not styleable).  -->
+    <Style Selector="shadui|Window.Frosted">
+        <Setter Property="TransparencyLevelHint" Value="AcrylicBlur" />
+        <Setter Property="Background" Value="#C8161618" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+    </Style>
+
+    <!--  flat surfaces: a whisper of fill and a hairline, no shadows or gradients  -->
+    <Style Selector="shadui|Window.Frosted shadui|Card">
+        <Setter Property="Background" Value="{DynamicResource FrostedSurfaceColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor60}" />
+    </Style>
+    <!--  ...except inside flyouts: a popup is its own window with nothing blurred behind it, so
+          a see-through card there shows the page underneath straight through the text  -->
+    <Style Selector="shadui|Window.Frosted FlyoutPresenter shadui|Card">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundColor}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}" />
+    </Style>
+    <Style Selector="shadui|Window.Frosted shadui|DialogHost /template/ Border#DialogContent">
+        <Setter Property="BoxShadow" Value="{DynamicResource Shadow}" />
+    </Style>
+</Styles>

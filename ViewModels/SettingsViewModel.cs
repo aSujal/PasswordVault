@@ -66,6 +66,7 @@ public partial class SettingsViewModel : ViewModelBase
         AiSettingsVM = aiSettingsViewModel;
 
         CurrentVersion = ResolveCurrentVersion();
+        CurrentTheme = themeService.Current;
     }
 
     // Velopack knows the installed release version; the assembly version only
@@ -87,8 +88,22 @@ public partial class SettingsViewModel : ViewModelBase
         return informational?.Split('+')[0] ?? "dev";
     }
 
+    // Drives the selected state of the theme picker.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSystemTheme), nameof(IsLightTheme), nameof(IsDarkTheme), nameof(IsFrostedTheme))]
+    private AppTheme _currentTheme;
+
+    public bool IsSystemTheme => CurrentTheme == AppTheme.System;
+    public bool IsLightTheme => CurrentTheme == AppTheme.Light;
+    public bool IsDarkTheme => CurrentTheme == AppTheme.Dark;
+    public bool IsFrostedTheme => CurrentTheme == AppTheme.Frosted;
+
     [RelayCommand]
-    private void SetTheme(AppTheme theme) => _themeService.SetTheme(theme);
+    private void SetTheme(AppTheme theme)
+    {
+        _themeService.SetTheme(theme);
+        CurrentTheme = theme;
+    }
 
     [RelayCommand]
     private async Task ChangeMasterPassword()

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Data.Converters;
 using Avalonia.Layout;
 using System;
@@ -11,6 +11,9 @@ namespace PasswordVault.Converters;
 
 public static class BooleanConverters
 {
+    public static readonly IValueConverter IsPositive =
+        new FuncValueConverter<int, bool>(value => value > 0);
+
     public static readonly IValueConverter NullOrString =
         new FuncValueConverter<bool?, string?, string?>((value, param) => (value ?? false) ? null : param);
 

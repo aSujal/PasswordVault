@@ -1,10 +1,11 @@
+<!--  Lives inside the Settings "Import & Export" tab and uses SettingsPage's row styles
+      (SectionLabel, SettingRow, RowTitle, RowHint, RowDivider).  -->
 <UserControl
   x:Class="PasswordVault.Views.ImportExportPage"
   xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
   xmlns:fa="clr-namespace:PasswordVault.CustomIcons"
-  xmlns:ie="using:PasswordVault.Services.ImportExport"
   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
   xmlns:shadui="clr-namespace:ShadUI;assembly=ShadUI"
   xmlns:vm="using:PasswordVault.ViewModels"
@@ -13,110 +14,102 @@
   x:DataType="vm:ImportExportViewModel"
   mc:Ignorable="d">
 
-  <StackPanel Margin="24" Spacing="24">
-    <TextBlock Classes="h2" Text="Import &amp; Export" />
-
-    <!--  Security Warning  -->
-    <shadui:Card Padding="16">
-      <StackPanel Orientation="Horizontal" Spacing="12">
-        <fa:FontAwesomeIcon Value="fa-solid fa-triangle-exclamation" />
-        <TextBlock
-          VerticalAlignment="Center"
-          Classes="p"
-          Opacity="0.8"
-          Text="Exported files contain plain-text passwords. Store them securely and delete after use."
-          TextWrapping="Wrap" />
-      </StackPanel>
-    </shadui:Card>
-
-    <!--  Export Section  -->
-    <shadui:Card Padding="24">
-      <StackPanel Spacing="16">
-        <StackPanel Spacing="4">
-          <TextBlock Classes="h4" Text="Export" />
-          <TextBlock
-            Classes="p"
-            Opacity="0.6"
-            Text="Export your passwords to a file for backup or migration." />
-        </StackPanel>
-
-        <StackPanel Orientation="Horizontal" Spacing="12">
-          <Button
-            x:Name="ExportCsvButton"
-            Classes="Outline"
-            Click="ExportCsvButton_Click"
-            IsEnabled="{Binding !IsBusy}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-file-csv" />
-              <TextBlock Text="Export as CSV" />
-            </StackPanel>
-          </Button>
-
-          <Button
-            x:Name="ExportJsonButton"
-            Classes="Outline"
-            Click="ExportJsonButton_Click"
-            IsEnabled="{Binding !IsBusy}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-file-code" />
-              <TextBlock Text="Export as JSON" />
-            </StackPanel>
-          </Button>
-        </StackPanel>
-      </StackPanel>
-    </shadui:Card>
-
-    <!--  Import Section  -->
-    <shadui:Card Padding="24">
-      <StackPanel Spacing="16">
-        <StackPanel Spacing="4">
-          <TextBlock Classes="h4" Text="Import" />
-          <TextBlock
-            Classes="p"
-            Opacity="0.6"
-            Text="Import passwords from another password manager or a previous export." />
-        </StackPanel>
-
-        <Button
-          x:Name="ImportButton"
-          Classes="Outline"
-          Click="ImportButton_Click"
-          IsEnabled="{Binding !IsBusy}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <fa:FontAwesomeIcon Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-upload" />
-            <TextBlock Text="Select CSV or JSON File" />
+  <StackPanel Spacing="24">
+    <!--  Import first: moving in from another manager is the common case  -->
+    <StackPanel>
+      <TextBlock Classes="SectionLabel" Text="IMPORT" />
+      <shadui:Card Classes="Group">
+        <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock Classes="RowTitle" Text="Import passwords" />
+            <TextBlock Classes="RowHint" Text="CSV from Bitwarden, 1Password, LastPass, your browser or any other app (you'll match the columns), or a PasswordVault CSV/JSON export." />
           </StackPanel>
-        </Button>
-      </StackPanel>
-    </shadui:Card>
+          <Button
+            x:Name="ImportButton"
+            Grid.Column="1"
+            VerticalAlignment="Center"
+            Classes="Outline"
+            Click="ImportButton_Click"
+            IsEnabled="{Binding !IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-upload" />
+              <TextBlock Text="Choose File…" />
+            </StackPanel>
+          </Button>
+        </Grid>
+      </shadui:Card>
+    </StackPanel>
 
-    <!--  Status  -->
-    <TextBlock
-      Classes="p"
-      IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-      Opacity="0.7"
-      Text="{Binding StatusMessage}" />
-
-    <!--  Supported Formats Info  -->
-    <shadui:Card Padding="24">
-      <StackPanel Spacing="12">
-        <TextBlock Classes="h4" Text="Supported Formats" />
-        <StackPanel Spacing="6">
-          <TextBlock
-            Classes="p"
-            Opacity="0.7"
-            Text="• Any CSV (Generic with Mapping Wizard)" />
-          <TextBlock
-            Classes="p"
-            Opacity="0.7"
-            Text="• Bitwarden, 1Password, LastPass, etc." />
-          <TextBlock
-            Classes="p"
-            Opacity="0.7"
-            Text="• PasswordVault (.csv, .json)" />
+    <StackPanel>
+      <TextBlock Classes="SectionLabel" Text="EXPORT" />
+      <shadui:Card Classes="Group">
+        <StackPanel>
+          <Border
+            Margin="0,12,0,4"
+            Padding="12,10"
+            BorderBrush="#F59E0B"
+            BorderThickness="1"
+            CornerRadius="8">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <fa:FontAwesomeIcon
+                VerticalAlignment="Center"
+                FontSize="13"
+                Foreground="#F59E0B"
+                Value="fa-solid fa-triangle-exclamation" />
+              <TextBlock
+                VerticalAlignment="Center"
+                Classes="RowHint"
+                Text="Exports are not encrypted: anyone who opens the file can read every password. Delete it once you're done." />
+            </StackPanel>
+          </Border>
+          <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Classes="RowTitle" Text="CSV" />
+              <TextBlock Classes="RowHint" Text="Opens in a spreadsheet and imports into most password managers." />
+            </StackPanel>
+            <Button
+              x:Name="ExportCsvButton"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Classes="Outline"
+              Click="ExportCsvButton_Click"
+              IsEnabled="{Binding !IsBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-file-csv" />
+                <TextBlock Text="Export CSV" />
+              </StackPanel>
+            </Button>
+          </Grid>
+          <Separator Classes="RowDivider" />
+          <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+            <StackPanel VerticalAlignment="Center" Spacing="2">
+              <TextBlock Classes="RowTitle" Text="JSON" />
+              <TextBlock Classes="RowHint" Text="Best for moving your vault to another PasswordVault install." />
+            </StackPanel>
+            <Button
+              x:Name="ExportJsonButton"
+              Grid.Column="1"
+              VerticalAlignment="Center"
+              Classes="Outline"
+              Click="ExportJsonButton_Click"
+              IsEnabled="{Binding !IsBusy}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <fa:FontAwesomeIcon FontSize="13" Foreground="{DynamicResource ForegroundColor}" Value="fa-solid fa-file-code" />
+                <TextBlock Text="Export JSON" />
+              </StackPanel>
+            </Button>
+          </Grid>
         </StackPanel>
-      </StackPanel>
-    </shadui:Card>
+      </shadui:Card>
+    </StackPanel>
 
+    <!--  Result of the last import or export  -->
+    <StackPanel
+      Margin="4,0,0,0"
+      IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+      Orientation="Horizontal"
+      Spacing="8">
+      <TextBlock Classes="RowHint" Text="{Binding StatusMessage}" />
+    </StackPanel>
   </StackPanel>
 </UserControl>

@@ -1,8 +1,42 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="PasswordVault.Views.SyncPage">
-  Welcome to Avalonia!
+<!--  Placeholder until device sync has a UI: SyncService exists but nothing here drives it yet.  -->
+<UserControl
+  x:Class="PasswordVault.Views.SyncPage"
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:fa="clr-namespace:PasswordVault.CustomIcons"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  d:DesignHeight="450"
+  d:DesignWidth="800"
+  mc:Ignorable="d">
+  <Grid
+    MaxWidth="1400"
+    Margin="40,24,40,0"
+    RowDefinitions="Auto,*">
+    <TextBlock Classes="h2" Text="Sync" />
+
+    <StackPanel
+      Grid.Row="1"
+      MaxWidth="440"
+      Margin="0,72,0,0"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Top"
+      Spacing="10">
+      <fa:FontAwesomeIcon
+        FontSize="28"
+        Foreground="{DynamicResource ForegroundLeadColor}"
+        Value="fa-solid fa-sync" />
+      <TextBlock
+        HorizontalAlignment="Center"
+        FontSize="15"
+        FontWeight="SemiBold"
+        Text="Sync isn't available yet" />
+      <TextBlock
+        FontSize="12"
+        Foreground="{DynamicResource ForegroundLeadColor}"
+        Text="Keeping your vault in step across devices is on the way. Until then, move it with a JSON export (Settings › Import &amp; Export) or copy a backup file."
+        TextAlignment="Center"
+        TextWrapping="Wrap" />
+    </StackPanel>
+  </Grid>
 </UserControl>

@@ -57,6 +57,10 @@
 - [ ] Sorting options - sort password list by name, date, strength, category
 - [ ] Keyboard shortcuts - Ctrl+N (new), Ctrl+F (search), Ctrl+L (lock)
 - [ ] Favicon fetching - show website icons next to entries
+- [x] List view options - choose what each row shows (username, category, tags, website, notes, 2FA codes) and compact rows
+- [ ] More list views - switch between list, grid (tiles per entry) and table (sortable columns) layouts, remembered per page
+- [ ] Group by - section the list by category, favorites or first letter
+- [ ] Detail pane - select an entry to see all its fields beside the list instead of opening the edit dialog
 
 ---
 
