@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PasswordVault.Helper;
 using PasswordVault.Models;
 using PasswordVault.Services;
 using PasswordVault.Services.Auth;
@@ -30,6 +31,7 @@ public partial class PasswordListViewModel : ViewModelBase
     private readonly ICategoryService _categoryService;
     private readonly IAiCategorizationService _aiService;
     public readonly ToastManager _toastManager;
+    public SecureClipboard SecureClipboard { get; }
 
     public ManageCategoriesViewModel ManageCategoriesVM { get; }
 
@@ -82,9 +84,11 @@ public partial class PasswordListViewModel : ViewModelBase
         ToastManager toastManager,
         FilterPopupViewModel filterPopupViewModel,
         IAiCategorizationService aiService,
-        ManageCategoriesViewModel manageCategoriesViewModel
+        ManageCategoriesViewModel manageCategoriesViewModel,
+        SecureClipboard secureClipboard
         )
     {
+        SecureClipboard = secureClipboard;
         _dialogManager = dialogManager;
         _addPasswordViewModel = addPasswordViewModel;
         _passwordService = passwordService;
