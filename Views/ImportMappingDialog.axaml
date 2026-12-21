@@ -17,7 +17,7 @@
             <StackPanel Spacing="24">
                 <!-- Mapping Grid -->
                 <shadui:Card Padding="16">
-                    <Grid ColumnDefinitions="*, *" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0">
+                    <Grid ColumnDefinitions="*, *" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="0">
                         <Grid.Styles>
                             <Style Selector="TextBlock.Label">
                                 <Setter Property="VerticalAlignment" Value="Center"/>
@@ -53,6 +53,9 @@
 
                         <TextBlock Grid.Row="7" Grid.Column="0" Text="Favorite" Classes="Label" />
                         <ComboBox Grid.Row="7" Grid.Column="1" ItemsSource="{Binding AvailableHeaders}" SelectedItem="{Binding IsFavoriteHeader}" PlaceholderText="Select column..." />
+
+                        <TextBlock Grid.Row="8" Grid.Column="0" Text="2FA secret (TOTP)" Classes="Label" />
+                        <ComboBox Grid.Row="8" Grid.Column="1" ItemsSource="{Binding AvailableHeaders}" SelectedItem="{Binding TotpHeader}" PlaceholderText="Select column..." />
                     </Grid>
                 </shadui:Card>
 
