@@ -12,13 +12,12 @@ using Avalonia.Threading;
 using PasswordVault.ViewModels;
 using ShadUI;
 using System;
+using System.Threading.Tasks;
 
 namespace PasswordVault.Views;
 
 public partial class PasswordsPage : UserControl
 {
-    private DispatcherTimer? _clipboardClearTimer;
-
     public PasswordsPage()
     {
         InitializeComponent();
@@ -62,30 +61,15 @@ public partial class PasswordsPage : UserControl
         if (launcher != null) await launcher.LaunchUriAsync(uri);
     }
 
-    /// <summary>
-    /// Starts (or resets) the 30-second clipboard auto-clear timer.
-    /// </summary>
-    private void ScheduleClipboardClear(IClipboard clipboard, PasswordListViewModel viewModel)
-    {
-        // Cancel any existing timer so back-to-back copies reset the countdown.
-        _clipboardClearTimer?.Stop();
-        _clipboardClearTimer = null;
-
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        timer.Tick += async (_, _) =>
-        {
-            timer.Stop();
-            _clipboardClearTimer = null;
-            await clipboard.ClearAsync();
+    // Copies a password or 2FA code through SecureClipboard: kept out of Win+V history and
+    // cloud sync, and cleared after 30 s or on lock if nothing else was copied since.
+    private static Task CopySecretAsync(TopLevel topLevel, PasswordListViewModel viewModel, string secret, string what) =>
+        viewModel.SecureClipboard.CopySecretAsync(topLevel, secret, () =>
             viewModel._toastManager
                 .CreateToast("Clipboard cleared")
-                .WithContent("Your copied password has been cleared from the clipboard.")
+                .WithContent($"Your copied {what} has been cleared from the clipboard.")
                 .WithDelay(3)
-                .Show();
-        };
-        _clipboardClearTimer = timer;
-        timer.Start();
-    }
+                .Show());
     private void InitializeComponent()
     {
         AvaloniaXamlLoader.Load(this);
@@ -132,22 +116,18 @@ public partial class PasswordsPage : UserControl
             if (sender is Control { Tag: Guid passwordId })
             {
                 var topLevel = TopLevel.GetTopLevel(this);
-                var clipboard = topLevel?.Clipboard;
-                if (clipboard == null) return;
+                if (topLevel?.Clipboard == null) return;
 
                 if (DataContext is PasswordListViewModel viewModel)
                 {
                     var password = await viewModel.GetPasswordAsync(passwordId);
                     if (password != null)
                     {
-                        await clipboard.SetTextAsync(password);
+                        await CopySecretAsync(topLevel, viewModel, password, "password");
                         viewModel._toastManager.CreateToast("Password copied!")
-                          .WithContent("Clipboard will be cleared automatically in 30 seconds.")
+                          .WithContent("Kept out of clipboard history. Clears in 30 seconds or when you lock.")
                           .WithDelay(3)
                           .Show();
-
-                        // Schedule auto-clear after 30 seconds
-                        ScheduleClipboardClear(clipboard, viewModel);
                     }
                     else
                     {
@@ -179,12 +159,11 @@ public partial class PasswordsPage : UserControl
             if (sender is not Button button || button.Tag is not string code || string.IsNullOrWhiteSpace(code)) return;
 
             var topLevel = TopLevel.GetTopLevel(this);
-            var clipboard = topLevel?.Clipboard;
-            if (clipboard == null || DataContext is not PasswordListViewModel viewModel) return;
+            if (topLevel?.Clipboard == null || DataContext is not PasswordListViewModel viewModel) return;
 
-            await clipboard.SetTextAsync(code);
+            await CopySecretAsync(topLevel, viewModel, code, "2FA code");
             viewModel._toastManager.CreateToast("2FA code copied!")
-                .WithContent($"Code {code} valid for {PasswordVault.Services.Totp.TotpService.GetSecondsRemaining()}s.")
+                .WithContent($"Valid for {PasswordVault.Services.Totp.TotpService.GetSecondsRemaining()}s. Clears from the clipboard in 30 seconds.")
                 .WithDelay(3)
                 .Show();
         }

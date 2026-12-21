@@ -65,6 +65,7 @@ public partial class App : Application
             });
             // desktop.Exit += OnExit;
             desktop.Exit += (_, _) => _serviceProvider.GetRequiredService<Helper.SecureTempFileManager>().ShredAll();
+            desktop.Exit += (_, _) => _serviceProvider.GetRequiredService<Helper.SecureClipboard>().ClearIfOwnedOnExit();
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -93,6 +94,7 @@ public partial class App : Application
         services.AddSingleton<IAiCategorizationService, AiCategorizationService>();
 
         services.AddSingleton<Helper.SecureTempFileManager>();
+        services.AddSingleton<Helper.SecureClipboard>();
 
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<PasswordListViewModel>();
