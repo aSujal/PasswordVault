@@ -213,12 +213,12 @@ public class DatabaseService : IDatabaseService
             throw new ArgumentException("Master password cannot be empty", nameof(masterPassword));
 
         byte[] salt = _cryptoService.GenerateRandomBytes(16);
-        string hashBase64 = _cryptoService.DeriveKeyFromPassword(masterPassword, salt);
-        _encryptionKey = Convert.FromBase64String(hashBase64);
+        var keys = _cryptoService.DeriveMasterKeys(masterPassword, salt);
+        _encryptionKey = keys.VaultKey;
         var user = new User
         {
             Username = Environment.UserName,
-            PasswordHash = Convert.ToBase64String(_encryptionKey),
+            PasswordVerifier = keys.Verifier,
             PasswordSalt = salt,
             BiometricUnlockEnabled = false,
         };
@@ -365,10 +365,11 @@ public class DatabaseService : IDatabaseService
         var json = _cryptoService.Decrypt(encrypted);
         var user = System.Text.Json.JsonSerializer.Deserialize<User>(json)!;
 
-        byte[] salt = user.PasswordSalt;
-        string hash = _cryptoService.DeriveKeyFromPassword(masterPassword, salt);
-
-        if (!hash.Equals(user.PasswordHash, StringComparison.Ordinal))
+        var keys = _cryptoService.DeriveMasterKeys(masterPassword, user.PasswordSalt);
+        bool matches = user.UsesLegacyKeyFormat
+            ? CryptoService.FixedTimeEquals(keys.LegacyHash, user.PasswordHash)
+            : CryptoService.FixedTimeEquals(keys.Verifier, user.PasswordVerifier);
+        if (!matches)
             throw new UnauthorizedAccessException("Master password does not match backup.");
 
         lock (_dbLock)
@@ -408,7 +409,8 @@ public class DatabaseService : IDatabaseService
         }
 
         _cachedUser = null;                      // force reload
-        _encryptionKey = Convert.FromBase64String(user.PasswordHash);
+        // A legacy backup keeps its legacy key until the next unlock migrates it.
+        _encryptionKey = user.UsesLegacyKeyFormat ? Convert.FromBase64String(keys.LegacyHash) : keys.VaultKey;
     }
 
     // Writes the encrypted user blob to a temp file without touching _userDataFile, so a
