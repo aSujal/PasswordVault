@@ -23,7 +23,7 @@
     </shadui:Window.DataTemplates>
 
     <shadui:Window.Hosts>
-        <shadui:DialogHost Manager="{Binding DialogManager}" />
+        <shadui:DialogHost IsVisible="{Binding IsAuthenticated}" Manager="{Binding DialogManager}" />
     </shadui:Window.Hosts>
 
 

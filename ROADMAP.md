@@ -34,7 +34,7 @@
 ## Milestone 2 - Quick Security Wins
 > Goal: Low-effort features that significantly improve security posture.
 
-- [ ] Auto lock timer - enforce the existing `AutoLockTimeMinutes` with a `DispatcherTimer`
+- [x] Auto lock timer - enforce the existing `AutoLockTimeMinutes` with a `DispatcherTimer`
 - [x] Clipboard auto-clear - clear clipboard 30s after copying a password
 - [x] Master password change in Settings 
 

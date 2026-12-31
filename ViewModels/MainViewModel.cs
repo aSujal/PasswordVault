@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using PasswordVault.Helper;
 using PasswordVault.Models;
 using PasswordVault.Services.Auth;
 using PasswordVault.Services.Database;
@@ -70,7 +71,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SyncService _syncService;
     private readonly DatabaseService _databaseService;
 
-    public MainViewModel(IAuthService authService, SyncService syncService, DatabaseService databaseService, IServiceProvider provider, DialogManager dialogManager, ToastManager toastManager)
+    public MainViewModel(IAuthService authService, SyncService syncService, DatabaseService databaseService, IServiceProvider provider, DialogManager dialogManager, ToastManager toastManager, AutoLock autoLock)
     {
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
         _syncService = syncService ?? throw new ArgumentNullException(nameof(syncService));
@@ -100,6 +101,11 @@ public partial class MainViewModel : ViewModelBase
 
         _authService.Authenticated += OnAuthenticated;
         _authService.Locked += OnLocked;
+        autoLock.LockRequested += async (_, reason) =>
+        {
+            await LockApplicationAsync();
+            StatusMessage = reason;
+        };
         //_syncService.Authenticated += OnSyncStateChanged;
     }
 
@@ -154,6 +160,8 @@ public partial class MainViewModel : ViewModelBase
         IsAuthenticated = false;
         StatusMessage = "Locked";
 
+        // The only public way in ShadUI to close every dialog; the manager still works afterwards.
+        DialogManager.Dispose();
         MasterPassword = string.Empty;
         ConfirmMasterPassword = string.Empty;
     }
