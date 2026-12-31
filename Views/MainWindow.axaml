@@ -159,7 +159,7 @@
                             Height="4"
                             IsIndeterminate="True"
                             IsVisible="{Binding IsBusy}" />
-                        <TextBlock Text="{Binding StatusMessage}" />
+                        <TextBlock Text="{Binding StatusMessage}" TextAlignment="Center" TextWrapping="Wrap" />
                     </StackPanel>
                 </StackPanel>
             </shadui:Card>

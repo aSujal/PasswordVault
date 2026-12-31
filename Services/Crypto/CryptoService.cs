@@ -15,8 +15,10 @@ namespace PasswordVault.Services.Crypto;
 /// stores to check the password; it is a separate HKDF output, so knowing it does not
 /// reveal VaultKey. LegacyHash is the raw Argon2 output that older vaults used as both
 /// the stored hash and the vault password, kept only to unlock and migrate them.
+/// EntryWrapKey encrypts the random entry key kept in vault.db, so a new master password
+/// only re-encrypts that key and not every entry.
 /// </summary>
-public sealed record MasterKeyMaterial(byte[] VaultKey, string Verifier, string LegacyHash);
+public sealed record MasterKeyMaterial(byte[] VaultKey, byte[] EntryWrapKey, string Verifier, string LegacyHash);
 
 public interface ICryptoService
 {
@@ -25,6 +27,11 @@ public interface ICryptoService
     string DecryptPassword(string ciphertext);
     byte[] Encrypt(string plaintext);
     string Decrypt(byte[] ciphertext);
+    void CreateEntryKey();
+    byte[] WrapEntryKey(byte[] wrapKey);
+    void UnwrapEntryKey(byte[] wrappedKey, byte[] wrapKey);
+    void UseLegacyEntryKey();
+    void ClearEntryKey();
     byte[] GenerateRandomBytes(int length);
 }
 
@@ -35,16 +42,18 @@ public class CryptoService : ICryptoService
     private const int KEY_LEN = 32;
 
     private static readonly byte[] VaultKeyInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/vault-key");
+    private static readonly byte[] EntryWrapKeyInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/entry-wrap-key");
     private static readonly byte[] VerifierInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/verifier");
 
-    private readonly byte[] _encryptionKey;
+    private readonly byte[] _appKey;
+    private volatile byte[]? _entryKey;
 
-    public CryptoService(byte[] encryptionKey)
+    public CryptoService(byte[] appKey)
     {
-        if (encryptionKey?.Length != KEY_LEN)
-            throw new ArgumentException($"Key must be {KEY_LEN} bytes", nameof(encryptionKey));
+        if (appKey?.Length != KEY_LEN)
+            throw new ArgumentException($"Key must be {KEY_LEN} bytes", nameof(appKey));
 
-        _encryptionKey = encryptionKey;
+        _appKey = appKey;
     }
 
     public MasterKeyMaterial DeriveMasterKeys(string password, byte[] salt)
@@ -53,8 +62,9 @@ public class CryptoService : ICryptoService
         try
         {
             byte[] vaultKey = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VaultKeyInfo);
+            byte[] entryWrapKey = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, EntryWrapKeyInfo);
             byte[] verifier = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VerifierInfo);
-            return new MasterKeyMaterial(vaultKey, Convert.ToBase64String(verifier), Convert.ToBase64String(master));
+            return new MasterKeyMaterial(vaultKey, entryWrapKey, Convert.ToBase64String(verifier), Convert.ToBase64String(master));
         }
         finally
         {
@@ -83,21 +93,36 @@ public class CryptoService : ICryptoService
     }
 
     public string EncryptPassword(string plaintext) =>
-        Convert.ToBase64String(Encrypt(plaintext));
+        Convert.ToBase64String(Seal(Encoding.UTF8.GetBytes(plaintext), UnlockedEntryKey));
 
     public string DecryptPassword(string ciphertext) =>
-        Decrypt(Convert.FromBase64String(ciphertext));
+        Encoding.UTF8.GetString(Open(Convert.FromBase64String(ciphertext), UnlockedEntryKey));
 
+    public byte[] Encrypt(string plaintext) => Seal(Encoding.UTF8.GetBytes(plaintext), _appKey);
 
-    public byte[] Encrypt(string plaintext)
+    public string Decrypt(byte[] ciphertext) => Encoding.UTF8.GetString(Open(ciphertext, _appKey));
+
+    public void CreateEntryKey() => _entryKey = GenerateRandomBytes(KEY_LEN);
+
+    public byte[] WrapEntryKey(byte[] wrapKey) => Seal(UnlockedEntryKey, wrapKey);
+
+    public void UnwrapEntryKey(byte[] wrappedKey, byte[] wrapKey) => _entryKey = Open(wrappedKey, wrapKey);
+
+    public void UseLegacyEntryKey() => _entryKey = _appKey;
+
+    public void ClearEntryKey() => _entryKey = null;
+
+    private byte[] UnlockedEntryKey =>
+        _entryKey ?? throw new InvalidOperationException("The vault is locked.");
+
+    private static byte[] Seal(byte[] plaintext, byte[] key)
     {
-        byte[] nonce = GenerateRandomBytes(NONCE_LEN);
-        byte[] plaintextBytes = Encoding.UTF8.GetBytes(plaintext);
-        byte[] cipher = new byte[plaintextBytes.Length];
+        byte[] nonce = RandomNumberGenerator.GetBytes(NONCE_LEN);
+        byte[] cipher = new byte[plaintext.Length];
         byte[] tag = new byte[TAG_LEN];
 
-        using var aes = new AesGcm(_encryptionKey, TAG_LEN);
-        aes.Encrypt(nonce, plaintextBytes, cipher, tag);
+        using var aes = new AesGcm(key, TAG_LEN);
+        aes.Encrypt(nonce, plaintext, cipher, tag);
 
         var result = new byte[NONCE_LEN + TAG_LEN + cipher.Length];
         Buffer.BlockCopy(nonce, 0, result, 0, NONCE_LEN);
@@ -106,7 +131,7 @@ public class CryptoService : ICryptoService
         return result;
     }
 
-    public string Decrypt(byte[] ciphertext)
+    private static byte[] Open(byte[] ciphertext, byte[] key)
     {
         if (ciphertext.Length < NONCE_LEN + TAG_LEN)
             throw new ArgumentException("Ciphertext too short.", nameof(ciphertext));
@@ -117,10 +142,10 @@ public class CryptoService : ICryptoService
         byte[] cipher = ciphertext[(NONCE_LEN + TAG_LEN)..];
 
         byte[] plain = new byte[cipher.Length];
-        using var aes = new AesGcm(_encryptionKey, TAG_LEN);
+        using var aes = new AesGcm(key, TAG_LEN);
         aes.Decrypt(nonce, cipher, tag, plain);
 
-        return Encoding.UTF8.GetString(plain);
+        return plain;
     }
 
     public byte[] GenerateRandomBytes(int length)
