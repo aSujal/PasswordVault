@@ -95,6 +95,7 @@ public partial class App : Application
 
         services.AddSingleton<Helper.SecureTempFileManager>();
         services.AddSingleton<Helper.SecureClipboard>();
+        services.AddSingleton<Helper.AutoLock>();
 
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<PasswordListViewModel>();

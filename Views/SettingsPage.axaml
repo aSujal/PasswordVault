@@ -147,58 +147,79 @@
 
         <!--  Security  -->
         <TabItem Header="Security">
-          <StackPanel Margin="0,20,0,0">
-            <TextBlock Classes="SectionLabel" Text="MASTER PASSWORD" />
-            <shadui:Card Classes="Group">
-              <StackPanel Margin="0,12,0,16" Spacing="16">
-                <TextBlock Classes="RowHint" Text="Your master password encrypts the whole vault. It can't be recovered if you forget it, so keep a backup before changing it." />
-                <TextBox
-                  shadui:ControlAssist.Label="Current master password"
-                  Classes="PasswordReveal"
-                  PasswordChar="•"
-                  Text="{Binding CurrentMasterPassword}" />
-                <TextBox
-                  shadui:ControlAssist.Label="New master password"
-                  Classes="PasswordReveal"
-                  PasswordChar="•"
-                  PlaceholderText="At least 8 characters"
-                  Text="{Binding NewMasterPassword}" />
-                <TextBox
-                  shadui:ControlAssist.Label="Confirm new master password"
-                  Classes="PasswordReveal"
-                  PasswordChar="•"
-                  Text="{Binding ConfirmNewMasterPassword}" />
-
-                <Border
-                  Padding="12"
-                  Background="{DynamicResource GhostColor}"
-                  CornerRadius="8"
-                  IsVisible="{Binding HasPasswordChangeResult}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <fa:FontAwesomeIcon
-                      Foreground="MediumSeaGreen"
-                      IsVisible="{Binding PasswordChangeSuccess}"
-                      Value="fa-solid fa-check-circle" />
-                    <fa:FontAwesomeIcon
-                      Foreground="IndianRed"
-                      IsVisible="{Binding !PasswordChangeSuccess}"
-                      Value="fa-solid fa-circle-xmark" />
-                    <TextBlock Text="{Binding PasswordChangeStatus}" TextWrapping="Wrap" />
+          <StackPanel Margin="0,20,0,0" Spacing="24">
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="AUTO-LOCK" />
+              <shadui:Card Classes="Group">
+                <Grid Classes="SettingRow" ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="RowTitle" Text="Lock when inactive for" />
+                    <TextBlock Classes="RowHint" Text="The vault also locks when Windows locks or goes to sleep." />
                   </StackPanel>
-                </Border>
+                  <ComboBox
+                    Grid.Column="1"
+                    Width="180"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Lock when inactive for"
+                    ItemsSource="{Binding AutoLockOptions}"
+                    SelectedIndex="{Binding SelectedAutoLockIndex}" />
+                </Grid>
+              </shadui:Card>
+            </StackPanel>
 
-                <Button
-                  HorizontalAlignment="Right"
-                  Classes="Primary"
-                  Command="{Binding ChangeMasterPasswordCommand}"
-                  IsEnabled="{Binding !IsChangingPassword}">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-lock" />
-                    <TextBlock Text="Change Master Password" />
-                  </StackPanel>
-                </Button>
-              </StackPanel>
-            </shadui:Card>
+            <StackPanel>
+              <TextBlock Classes="SectionLabel" Text="MASTER PASSWORD" />
+              <shadui:Card Classes="Group">
+                <StackPanel Margin="0,12,0,16" Spacing="16">
+                  <TextBlock Classes="RowHint" Text="Your master password encrypts the whole vault. It can't be recovered if you forget it, so keep a backup before changing it." />
+                  <TextBox
+                    shadui:ControlAssist.Label="Current master password"
+                    Classes="PasswordReveal"
+                    PasswordChar="•"
+                    Text="{Binding CurrentMasterPassword}" />
+                  <TextBox
+                    shadui:ControlAssist.Label="New master password"
+                    Classes="PasswordReveal"
+                    PasswordChar="•"
+                    PlaceholderText="At least 8 characters"
+                    Text="{Binding NewMasterPassword}" />
+                  <TextBox
+                    shadui:ControlAssist.Label="Confirm new master password"
+                    Classes="PasswordReveal"
+                    PasswordChar="•"
+                    Text="{Binding ConfirmNewMasterPassword}" />
+
+                  <Border
+                    Padding="12"
+                    Background="{DynamicResource GhostColor}"
+                    CornerRadius="8"
+                    IsVisible="{Binding HasPasswordChangeResult}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon
+                        Foreground="MediumSeaGreen"
+                        IsVisible="{Binding PasswordChangeSuccess}"
+                        Value="fa-solid fa-check-circle" />
+                      <fa:FontAwesomeIcon
+                        Foreground="IndianRed"
+                        IsVisible="{Binding !PasswordChangeSuccess}"
+                        Value="fa-solid fa-circle-xmark" />
+                      <TextBlock Text="{Binding PasswordChangeStatus}" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </Border>
+
+                  <Button
+                    HorizontalAlignment="Right"
+                    Classes="Primary"
+                    Command="{Binding ChangeMasterPasswordCommand}"
+                    IsEnabled="{Binding !IsChangingPassword}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <fa:FontAwesomeIcon FontSize="13" Value="fa-solid fa-lock" />
+                      <TextBlock Text="Change Master Password" />
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </shadui:Card>
+            </StackPanel>
           </StackPanel>
         </TabItem>
 

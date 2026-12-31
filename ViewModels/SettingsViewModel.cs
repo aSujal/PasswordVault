@@ -1,10 +1,12 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System;
+using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using PasswordVault.Services;
 using PasswordVault.Services.Auth;
+using PasswordVault.Services.Database;
 using Velopack;
 using Velopack.Sources;
 
@@ -40,6 +42,14 @@ public partial class SettingsViewModel : ViewModelBase
     public ManageCategoriesViewModel ManageCategoriesVM { get; }
 
     private readonly IAuthService _authService;
+    private readonly IDatabaseService _databaseService;
+
+    private static readonly int[] AutoLockMinutes = [1, 5, 15, 30, 0];
+
+    public string[] AutoLockOptions { get; } =
+        [.. AutoLockMinutes.Select(m => m switch { 0 => "Never", 1 => "1 minute", _ => $"{m} minutes" })];
+
+    [ObservableProperty] private int _selectedAutoLockIndex = -1;
 
     // ── Change Master Password ───────────────────────────────────────
     [ObservableProperty] private string _currentMasterPassword = string.Empty;
@@ -56,17 +66,38 @@ public partial class SettingsViewModel : ViewModelBase
         ImportExportViewModel importExportViewModel,
         BackupSettingsViewModel backupSettingsViewModel,
         AiSettingsViewModel aiSettingsViewModel,
-        IAuthService authService)
+        IAuthService authService,
+        IDatabaseService databaseService)
     {
         _themeService = themeService;
         ManageCategoriesVM = manageCategoriesViewModel;
         _authService = authService;
+        _databaseService = databaseService;
+        _authService.Authenticated += async (_, _) => await LoadAutoLockAsync();
         ImportExportVM = importExportViewModel;
         BackupSettingsVM = backupSettingsViewModel;
         AiSettingsVM = aiSettingsViewModel;
 
         CurrentVersion = ResolveCurrentVersion();
         CurrentTheme = themeService.Current;
+    }
+
+    private async Task LoadAutoLockAsync()
+    {
+        var user = await _databaseService.GetUserAsync();
+        if (user != null) SelectedAutoLockIndex = Array.IndexOf(AutoLockMinutes, (int)user.AutoLockTimeMinutes.TotalMinutes);
+    }
+
+    async partial void OnSelectedAutoLockIndexChanged(int value)
+    {
+        if (value < 0) return;
+
+        var user = await _databaseService.GetUserAsync();
+        var autoLockTime = TimeSpan.FromMinutes(AutoLockMinutes[value]);
+        if (user == null || user.AutoLockTimeMinutes == autoLockTime) return;
+
+        user.AutoLockTimeMinutes = autoLockTime;
+        await _databaseService.UpdateUserAsync(user);
     }
 
     // Velopack knows the installed release version; the assembly version only
