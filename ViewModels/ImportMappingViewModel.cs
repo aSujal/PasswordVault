@@ -24,6 +24,7 @@ public partial class ImportMappingViewModel(DialogManager dialogManager) : ViewM
     [ObservableProperty] private string? _categoryHeader;
     [ObservableProperty] private string? _tagsHeader;
     [ObservableProperty] private string? _isFavoriteHeader;
+    [ObservableProperty] private string? _totpHeader;
 
     public void Initialize(CsvPreview preview, ImportMapping suggestion)
     {
@@ -38,6 +39,7 @@ public partial class ImportMappingViewModel(DialogManager dialogManager) : ViewM
         CategoryHeader = suggestion.CategoryHeader;
         TagsHeader = suggestion.TagsHeader;
         IsFavoriteHeader = suggestion.IsFavoriteHeader;
+        TotpHeader = suggestion.TotpHeader;
     }
 
     public ImportMapping GetMapping() => new()
@@ -49,7 +51,8 @@ public partial class ImportMappingViewModel(DialogManager dialogManager) : ViewM
         NotesHeader = NotesHeader,
         CategoryHeader = CategoryHeader,
         TagsHeader = TagsHeader,
-        IsFavoriteHeader = IsFavoriteHeader
+        IsFavoriteHeader = IsFavoriteHeader,
+        TotpHeader = TotpHeader
     };
 
     [RelayCommand]

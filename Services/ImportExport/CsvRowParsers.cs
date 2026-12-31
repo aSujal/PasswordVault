@@ -19,6 +19,7 @@ internal static class CsvRowParsers
         mapping.CategoryHeader = GetMatch(normalized, headers, "category", "folder", "group", "grouping", "type");
         mapping.TagsHeader = GetMatch(normalized, headers, "tags", "labels", "keywords");
         mapping.IsFavoriteHeader = GetMatch(normalized, headers, "favorite", "fav", "star");
+        mapping.TotpHeader = GetMatch(normalized, headers, "totp", "otp", "2fa", "two-factor", "two factor", "authenticator");
 
         return mapping;
     }

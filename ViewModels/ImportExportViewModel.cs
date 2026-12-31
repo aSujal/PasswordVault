@@ -152,5 +152,12 @@ public partial class ImportExportViewModel(
                 .WithContent($"{result.Failed} entries failed to import.")
                 .ShowError();
         }
+
+        if (result.TotpSkipped > 0)
+        {
+            _toastManager.CreateToast("Some 2FA secrets skipped")
+                .WithContent($"{result.TotpSkipped} logins were imported without 2FA because the secret wasn't a valid Base32 key or otpauth:// link.")
+                .ShowWarning();
+        }
     }
 }

@@ -12,6 +12,7 @@ using CsvHelper.Configuration;
 using PasswordVault.Models;
 using PasswordVault.Services.Crypto;
 using PasswordVault.Services.Database;
+using PasswordVault.Services.Totp;
 
 namespace PasswordVault.Services.ImportExport;
 
@@ -44,6 +45,7 @@ public class ImportExportService(
             Title = p.Title,
             Username = p.Username,
             Password = DecryptSafe(p.EncryptedPassword),
+            Totp = ToOtpAuthUri(p),
             Url = p.Url,
             Notes = p.Notes,
             Category = p.Category?.Name,
@@ -70,24 +72,32 @@ public class ImportExportService(
     {
         var passwords = (await _passwordService.GetAllPasswordsAsync()).ToList();
 
-        var exportEntries = passwords.Select(p => new ExportEntry
+        var exportEntries = passwords.Select(p =>
         {
-            Title = p.Title,
-            Username = p.Username,
-            Password = DecryptSafe(p.EncryptedPassword),
-            Url = p.Url,
-            Notes = p.Notes,
-            Category = p.Category?.Name,
-            Tags = p.Tags ?? [],
-            IsFavorite = p.IsFavorite,
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt
+            string? totpSecret = NullIfEmpty(DecryptSafe(p.TwoFactorSecret ?? string.Empty));
+            return new ExportEntry
+            {
+                Title = p.Title,
+                Username = p.Username,
+                Password = DecryptSafe(p.EncryptedPassword),
+                Url = p.Url,
+                Notes = p.Notes,
+                Category = p.Category?.Name,
+                Tags = p.Tags ?? [],
+                TwoFactorSecret = totpSecret,
+                TwoFactorAlgorithm = totpSecret == null ? null : p.TwoFactorAlgorithm,
+                TwoFactorDigits = totpSecret == null ? null : p.TwoFactorDigits,
+                TwoFactorPeriod = totpSecret == null ? null : p.TwoFactorPeriod,
+                IsFavorite = p.IsFavorite,
+                CreatedAt = p.CreatedAt,
+                UpdatedAt = p.UpdatedAt
+            };
         }).ToList();
 
         var export = new ExportDocument
         {
             Format = "PasswordVault",
-            Version = "1.0",
+            Version = "1.1", // 1.1 adds the twoFactor* fields; 1.0 files still import
             ExportedAt = DateTime.UtcNow,
             EntryCount = exportEntries.Count,
             Entries = exportEntries
@@ -189,7 +199,8 @@ public class ImportExportService(
                         ?.Split(';', StringSplitOptions.RemoveEmptyEntries)
                         .Select(t => t.Trim())
                         .ToList() ?? [],
-                    IsFavorite = IsTrue(GetMappedValue(dict, mapping.IsFavoriteHeader))
+                    IsFavorite = IsTrue(GetMappedValue(dict, mapping.IsFavoriteHeader)),
+                    TwoFactorSecret = NullIfEmpty(GetMappedValue(dict, mapping.TotpHeader))
                 };
 
                 if (!string.IsNullOrWhiteSpace(entry.Title))
@@ -270,6 +281,12 @@ public class ImportExportService(
 
                 password.Category ??= await _categoryService.GetOrCreateUncategorizedCategoryAsync();
 
+                if (!string.IsNullOrWhiteSpace(entry.TwoFactorSecret) && !TryApplyTotp(password, entry))
+                {
+                    result.TotpSkipped++;
+                    result.Errors.Add($"'{entry.Title}': 2FA secret wasn't a valid Base32 key or otpauth:// link, so it was skipped. The login itself was imported.");
+                }
+
                 await _passwordService.AddPasswordAsync(password);
                 result.Imported++;
             }
@@ -282,6 +299,40 @@ public class ImportExportService(
 
         return result;
     }
+
+    // Builds an otpauth:// URI so a single CSV column carries the secret and its parameters.
+    private string? ToOtpAuthUri(Password p)
+    {
+        string? secret = NullIfEmpty(DecryptSafe(p.TwoFactorSecret ?? string.Empty));
+        if (secret == null) return null;
+        string label = Uri.EscapeDataString(string.IsNullOrWhiteSpace(p.Username) ? p.Title : $"{p.Title}:{p.Username}");
+        return $"otpauth://totp/{label}?secret={secret}&algorithm={p.TwoFactorAlgorithm}&digits={p.TwoFactorDigits}&period={p.TwoFactorPeriod}";
+    }
+
+    // Accepts a bare Base32 secret (with optional explicit parameters from JSON) or an
+    // otpauth:// URI, the same inputs the Add/Edit dialog accepts.
+    private bool TryApplyTotp(Password password, ExportEntry entry)
+    {
+        string input = entry.TwoFactorSecret!.Trim();
+        try
+        {
+            var totp = TotpService.ParseSecretInput(input);
+            if (!TotpService.IsValidSecret(totp.Secret)) return false;
+
+            bool fromUri = input.StartsWith("otpauth://", StringComparison.OrdinalIgnoreCase);
+            password.TwoFactorSecret = _cryptoService.EncryptPassword(totp.Secret);
+            password.TwoFactorAlgorithm = fromUri ? totp.Algorithm : entry.TwoFactorAlgorithm ?? totp.Algorithm;
+            password.TwoFactorDigits = fromUri ? totp.Digits : entry.TwoFactorDigits ?? totp.Digits;
+            password.TwoFactorPeriod = fromUri ? totp.Period : entry.TwoFactorPeriod ?? totp.Period;
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    private static string? NullIfEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
     private string DecryptSafe(string encrypted)
     {
