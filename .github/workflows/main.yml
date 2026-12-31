@@ -2,8 +2,16 @@ name: Automated Release
 
 on:
   push:
+    branches:
+      - master
     tags:
       - 'v*'
+    paths-ignore:
+      - '**/*.md'
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -30,13 +38,19 @@ jobs:
         run: vpk download github --repoUrl "https://github.com/aSujal/PasswordVault" --outputDir ./releases
         continue-on-error: true
 
-      - name: Extract Clean Version Number
+      - name: Pick Version
         id: get_version
         shell: bash
         run: |
-          TAG_NAME="${{ github.ref_name }}"
-          CLEAN_VERSION="${TAG_NAME#v}"
-          echo "version=$CLEAN_VERSION" >> $GITHUB_OUTPUT
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            git fetch --tags --force
+            LATEST=$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+            VERSION="$MAJOR.$MINOR.$((PATCH + 1))"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Compile
         run: dotnet publish PasswordVault.csproj -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:Version=${{ steps.get_version.outputs.version }} -o ./publish
@@ -47,4 +61,4 @@ jobs:
           
       - name: Deploy to GitHub Releases
         run: |
-          vpk upload github --repoUrl "https://github.com/aSujal/PasswordVault" --outputDir ./releases --token ${{ secrets.GITHUB_TOKEN }} --publish --tag "${{ github.ref_name }}" --releaseName "PasswordVault ${{ github.ref_name }}"
+          vpk upload github --repoUrl "https://github.com/aSujal/PasswordVault" --outputDir ./releases --token ${{ secrets.GITHUB_TOKEN }} --publish --tag "v${{ steps.get_version.outputs.version }}" --targetCommitish "${{ github.sha }}" --releaseName "PasswordVault v${{ steps.get_version.outputs.version }}"
