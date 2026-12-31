@@ -21,8 +21,17 @@ public class User
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string Username { get; set; } = string.Empty;
+    // Legacy (pre-v2) vaults only: the raw Argon2 output, which was also the vault.db
+    // password. Cleared when the vault is migrated on the next unlock.
     public string PasswordHash { get; set; } = string.Empty;
     public byte[] PasswordSalt { get; set; } = [];
+
+    // v2: an HKDF output used only to check the master password. The vault.db key is a
+    // separate HKDF output that is never written to disk.
+    public string PasswordVerifier { get; set; } = string.Empty;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesLegacyKeyFormat => string.IsNullOrEmpty(PasswordVerifier);
 
     public string ThemeName { get; set; } = "System";
     public bool BiometricUnlockEnabled { get; set; } = false;

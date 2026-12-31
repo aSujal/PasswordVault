@@ -9,9 +9,18 @@ using Konscious.Security.Cryptography;
 
 namespace PasswordVault.Services.Crypto;
 
+/// <summary>
+/// Everything derived from one Argon2id run over the master password.
+/// VaultKey opens vault.db and must only ever live in memory. Verifier is what user.dat
+/// stores to check the password; it is a separate HKDF output, so knowing it does not
+/// reveal VaultKey. LegacyHash is the raw Argon2 output that older vaults used as both
+/// the stored hash and the vault password, kept only to unlock and migrate them.
+/// </summary>
+public sealed record MasterKeyMaterial(byte[] VaultKey, string Verifier, string LegacyHash);
+
 public interface ICryptoService
 {
-    string DeriveKeyFromPassword(string password, byte[] salt);
+    MasterKeyMaterial DeriveMasterKeys(string password, byte[] salt);
     string EncryptPassword(string plaintext);
     string DecryptPassword(string ciphertext);
     byte[] Encrypt(string plaintext);
@@ -25,6 +34,9 @@ public class CryptoService : ICryptoService
     private const int TAG_LEN = 16;
     private const int KEY_LEN = 32;
 
+    private static readonly byte[] VaultKeyInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/vault-key");
+    private static readonly byte[] VerifierInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/verifier");
+
     private readonly byte[] _encryptionKey;
 
     public CryptoService(byte[] encryptionKey)
@@ -35,7 +47,26 @@ public class CryptoService : ICryptoService
         _encryptionKey = encryptionKey;
     }
 
-    public string DeriveKeyFromPassword(string password, byte[] salt)
+    public MasterKeyMaterial DeriveMasterKeys(string password, byte[] salt)
+    {
+        byte[] master = DeriveArgon2(password, salt);
+        try
+        {
+            byte[] vaultKey = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VaultKeyInfo);
+            byte[] verifier = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VerifierInfo);
+            return new MasterKeyMaterial(vaultKey, Convert.ToBase64String(verifier), Convert.ToBase64String(master));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(master);
+        }
+    }
+
+    /// <summary>Constant-time comparison of two base64 strings, so a wrong guess can't be timed.</summary>
+    public static bool FixedTimeEquals(string a, string b) =>
+        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+
+    private static byte[] DeriveArgon2(string password, byte[] salt)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Password empty.", nameof(password));
@@ -48,8 +79,7 @@ public class CryptoService : ICryptoService
         argon2.Iterations = 3;
         argon2.MemorySize = 65_536; // 64 MB
 
-        byte[] key = argon2.GetBytes(KEY_LEN);
-        return Convert.ToBase64String(key);
+        return argon2.GetBytes(KEY_LEN);
     }
 
     public string EncryptPassword(string plaintext) =>
