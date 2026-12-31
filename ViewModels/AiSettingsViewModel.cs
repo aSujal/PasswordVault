@@ -10,7 +10,7 @@ namespace PasswordVault.ViewModels;
 public partial class AiSettingsViewModel : ViewModelBase
 {
     private readonly IAiCategorizationService _aiService;
-    private readonly bool _isLoading;
+    private bool _isLoading;
 
     public ProviderInfo[] Providers => ProviderCatalog.All;
 
@@ -37,11 +37,16 @@ public partial class AiSettingsViewModel : ViewModelBase
     public AiSettingsViewModel(IAiCategorizationService aiService)
     {
         _aiService = aiService;
+        _aiService.SettingsChanged += (_, _) => ShowSettings(_aiService.Settings);
+        ShowSettings(_aiService.Settings);
+    }
 
+    private void ShowSettings(AiSettings settings)
+    {
         _isLoading = true;
-        SelectedProvider = ProviderCatalog.Get(aiService.Settings.Provider);
-        Model = aiService.Settings.Model;
-        ApiKey = aiService.Settings.ApiKey;
+        SelectedProvider = ProviderCatalog.Get(settings.Provider);
+        Model = settings.Model;
+        ApiKey = settings.ApiKey;
         _isLoading = false;
     }
 

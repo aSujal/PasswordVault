@@ -38,7 +38,7 @@ public static class ProviderCatalog
 }
 
 /// <summary>
-/// Persisted AI configuration. Stored as encrypted JSON alongside user.dat.
+/// Persisted AI configuration. Stored as JSON inside vault.db.
 /// </summary>
 public class AiSettings
 {

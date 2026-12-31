@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using LiteDB;
@@ -21,7 +22,7 @@ public interface IDatabaseService
     Task ForceBackupAsync();
     Task RestoreDatabaseAsync(string backupPath, string masterPassword);
     Task ChangeDatabasePasswordAsync(string newPasswordBase64);
-    Task<string> PrepareVaultRekeyAsync(string newPasswordBase64);
+    Task<string> PrepareVaultRekeyAsync(string newPasswordBase64, byte[]? newEntryWrapKey = null);
     Task CommitVaultRekeyAsync(string tempFile, string newPasswordBase64);
     Task<string> PrepareUserDataAsync(User user);
     Task CommitUserDataAsync(string tempFile, User user);
@@ -29,6 +30,9 @@ public interface IDatabaseService
 
 public class DatabaseService : IDatabaseService
 {
+    private const string SettingsCollection = "vaultSettings";
+    private const string EntryKeySetting = "entryKey";
+
     private readonly string _databaseFile;
     private readonly string _userDataFile;
     private readonly ICryptoService _cryptoService;
@@ -125,7 +129,105 @@ public class DatabaseService : IDatabaseService
             _databaseInstance?.Dispose();
             _databaseInstance = null;
             _encryptionKey = null;
+            _cryptoService.ClearEntryKey();
         }
+    }
+
+    public string? GetVaultSetting(string name) => ReadSetting(OpenDatabase(), name)?.AsString;
+
+    public void SaveVaultSetting(string name, string value) => WriteSetting(OpenDatabase(), name, value);
+
+    private static BsonValue? ReadSetting(LiteDatabase db, string name) =>
+        db.GetCollection(SettingsCollection).FindById(name)?["value"];
+
+    private static void WriteSetting(LiteDatabase db, string name, BsonValue value) =>
+        db.GetCollection(SettingsCollection).Upsert(new BsonDocument { ["_id"] = name, ["value"] = value });
+
+    public bool LoadEntryKey(MasterKeyMaterial keys)
+    {
+        if (ReadSetting(OpenDatabase(), EntryKeySetting) is not { } wrappedKey)
+        {
+            _cryptoService.UseLegacyEntryKey();
+            return false;
+        }
+
+        _cryptoService.UnwrapEntryKey(wrappedKey.AsBinary, keys.EntryWrapKey);
+        return true;
+    }
+
+    // Only safe while no page holds entries: a cached entry saved after this would write
+    // its old ciphertext back.
+    public async Task MigrateToEntryKeyAsync(MasterKeyMaterial keys)
+    {
+        try
+        {
+            await BackupBeforeEntryKeyMigrationAsync();
+            ReencryptEntries(keys.EntryWrapKey);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Entry key migration failed, will retry next unlock: {ex}");
+            LoadEntryKey(keys);
+        }
+    }
+
+    private async Task BackupBeforeEntryKeyMigrationAsync()
+    {
+        if (OpenDatabase().GetCollection("passwords").Count() == 0) return;
+
+        // Closing the database merges vault-log.db into vault.db, so the copy is complete.
+        lock (_dbLock)
+        {
+            _databaseInstance?.Dispose();
+            _databaseInstance = null;
+        }
+
+        string folder = Path.Combine(Path.GetDirectoryName(_databaseFile)!, "backups");
+        await BackupDatabaseAsync(Path.Combine(folder, $"vault_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_before-upgrade.db"));
+    }
+
+    private void ReencryptEntries(byte[] entryWrapKey)
+    {
+        lock (_dbLock)
+        {
+            var db = OpenDatabase();
+            _cryptoService.CreateEntryKey();
+            db.BeginTrans();
+            try
+            {
+                var passwords = db.GetCollection("passwords");
+                foreach (var entry in passwords.FindAll().ToList())
+                {
+                    ReencryptLegacyField(entry, nameof(Password.EncryptedPassword));
+                    ReencryptLegacyField(entry, nameof(Password.TwoFactorSecret));
+                    passwords.Update(entry);
+                }
+                WriteSetting(db, EntryKeySetting, _cryptoService.WrapEntryKey(entryWrapKey));
+                db.Commit();
+            }
+            catch
+            {
+                db.Rollback();
+                throw;
+            }
+        }
+    }
+
+    private void ReencryptLegacyField(BsonDocument entry, string field)
+    {
+        if (!entry[field].IsString || entry[field].AsString.Length == 0) return;
+
+        string plaintext;
+        try
+        {
+            plaintext = _cryptoService.Decrypt(Convert.FromBase64String(entry[field].AsString));
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or CryptographicException)
+        {
+            // Already unreadable before the migration: keep the bytes instead of blocking every other entry.
+            return;
+        }
+        entry[field] = _cryptoService.EncryptPassword(plaintext);
     }
 
     // Convenience wrapper for callers (and tests) that don't need to interleave the vault
@@ -141,7 +243,9 @@ public class DatabaseService : IDatabaseService
     // Builds a fully rekeyed copy of the vault under newPasswordBase64 without touching
     // _databaseFile. Safe to call even if the caller never commits it (e.g. it throws before
     // CommitVaultRekeyAsync) - the live vault is untouched until the commit step runs.
-    public Task<string> PrepareVaultRekeyAsync(string newPasswordBase64)
+    // newEntryWrapKey is needed when the master password changes, because the entry key in
+    // the copy must then be readable with the new password.
+    public Task<string> PrepareVaultRekeyAsync(string newPasswordBase64, byte[]? newEntryWrapKey = null)
     {
         lock (_dbLock)
         {
@@ -175,6 +279,9 @@ public class DatabaseService : IDatabaseService
                     using var stream = file.OpenRead();
                     newDb.FileStorage.Upload(file.Id, file.Filename, stream);
                 }
+
+                if (newEntryWrapKey != null && ReadSetting(db, EntryKeySetting) != null)
+                    WriteSetting(newDb, EntryKeySetting, _cryptoService.WrapEntryKey(newEntryWrapKey));
 
                 // Secondary indexes aren't copied by the document-level rebuild above.
                 EnsureSchema(newDb);
@@ -230,6 +337,7 @@ public class DatabaseService : IDatabaseService
         {
             CreateDefaultCategories(db);
         }
+        await MigrateToEntryKeyAsync(keys);
         await SaveUserDataAsync(user);
         DatabaseInitialized?.Invoke(this, EventArgs.Empty);
         _cachedUser = user;
@@ -411,6 +519,7 @@ public class DatabaseService : IDatabaseService
         _cachedUser = null;                      // force reload
         // A legacy backup keeps its legacy key until the next unlock migrates it.
         _encryptionKey = user.UsesLegacyKeyFormat ? Convert.FromBase64String(keys.LegacyHash) : keys.VaultKey;
+        LoadEntryKey(keys);
     }
 
     // Writes the encrypted user blob to a temp file without touching _userDataFile, so a

@@ -198,7 +198,17 @@ public partial class MainViewModel : ViewModelBase
             return true;
         }
         StatusMessage = "Validating password...";
-        bool valid = await _authService.ValidateMasterPasswordAsync(MasterPassword);
+        bool valid;
+        try
+        {
+            valid = await _authService.ValidateMasterPasswordAsync(MasterPassword);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"The vault could not be opened: {ex.Message}";
+            IsBusy = false;
+            return false;
+        }
 
         if (!valid)
         {

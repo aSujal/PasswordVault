@@ -39,10 +39,23 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         if (!Matches(user, keys))
             return false;
 
-        if (user.UsesLegacyKeyFormat)
-            await MigrateLegacyVaultAsync(user, keys);
-        else
-            await _databaseService.SetEncryptionKeyAsync(keys.VaultKey);
+        try
+        {
+            if (user.UsesLegacyKeyFormat)
+                await MigrateLegacyVaultAsync(user, keys);
+            else
+                await _databaseService.SetEncryptionKeyAsync(keys.VaultKey);
+
+            // Until its own migration has worked, a legacy user.dat reveals the master hash,
+            // and with it the key that would protect a new entry key.
+            if (!_databaseService.LoadEntryKey(keys) && !user.UsesLegacyKeyFormat)
+                await _databaseService.MigrateToEntryKeyAsync(keys);
+        }
+        catch
+        {
+            _databaseService.LockDatabase();
+            throw;
+        }
 
         _isAuthenticated = true;
         _currentUsername = user.Username;
@@ -125,6 +138,7 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         await _databaseService.SetEncryptionKeyAsync(user.UsesLegacyKeyFormat
             ? Convert.FromBase64String(currentKeys.LegacyHash)
             : currentKeys.VaultKey);
+        _databaseService.LoadEntryKey(currentKeys);
 
         byte[] newSalt = _cryptoService.GenerateRandomBytes(16);
         var newKeys = _cryptoService.DeriveMasterKeys(newPassword, newSalt);
@@ -135,7 +149,7 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         // commit them, back to back. If anything throws before both commits run, the live
         // vault and user.dat are untouched and the user can just retry - there's no window
         // where the two files disagree about which password is current.
-        string tempVault = await _databaseService.PrepareVaultRekeyAsync(newVaultKey);
+        string tempVault = await _databaseService.PrepareVaultRekeyAsync(newVaultKey, newKeys.EntryWrapKey);
 
         user.PasswordHash = string.Empty;
         user.PasswordVerifier = newKeys.Verifier;
