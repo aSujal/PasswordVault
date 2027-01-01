@@ -15,7 +15,6 @@ using PasswordVault.Services.Auth;
 using PasswordVault.Services.Crypto;
 using PasswordVault.Services.Database;
 using PasswordVault.Services.ImportExport;
-using PasswordVault.Services.Sync;
 using PasswordVault.ViewModels;
 using PasswordVault.Views;
 using ShadUI;
@@ -74,14 +73,12 @@ public partial class App : Application
     private void ConfigureServices()
     {
         var services = new ServiceCollection();
-        services.AddSingleton<ICryptoService>(_ =>
-            new CryptoService(new byte[32]));
+        services.AddSingleton<ICryptoService, CryptoService>();
         services.AddSingleton<ThemeService>();
         services.AddSingleton<ShadUI.ToastManager>();
 
         services.AddSingleton<DatabaseService>();
         services.AddSingleton<IDatabaseService>(sp => sp.GetRequiredService<DatabaseService>());
-        services.AddSingleton<SyncService>();
         services.AddSingleton<IAuthService, AuthService>();
         services.AddSingleton<IDocumentService, DocumentService>();
         services.AddSingleton<IDocumentFolderService, DocumentFolderService>();

@@ -1,4 +1,4 @@
-<!--  Placeholder until device sync has a UI: SyncService exists but nothing here drives it yet.  -->
+<!--  Placeholder until device sync exists.  -->
 <UserControl
   x:Class="PasswordVault.Views.SyncPage"
   xmlns="https://github.com/avaloniaui"

@@ -13,24 +13,20 @@ namespace PasswordVault.Services.Crypto;
 /// Everything derived from one Argon2id run over the master password.
 /// VaultKey opens vault.db and must only ever live in memory. Verifier is what user.dat
 /// stores to check the password; it is a separate HKDF output, so knowing it does not
-/// reveal VaultKey. LegacyHash is the raw Argon2 output that older vaults used as both
-/// the stored hash and the vault password, kept only to unlock and migrate them.
+/// reveal VaultKey.
 /// EntryWrapKey encrypts the random entry key kept in vault.db, so a new master password
 /// only re-encrypts that key and not every entry.
 /// </summary>
-public sealed record MasterKeyMaterial(byte[] VaultKey, byte[] EntryWrapKey, string Verifier, string LegacyHash);
+public sealed record MasterKeyMaterial(byte[] VaultKey, byte[] EntryWrapKey, string Verifier);
 
 public interface ICryptoService
 {
     MasterKeyMaterial DeriveMasterKeys(string password, byte[] salt);
     string EncryptPassword(string plaintext);
     string DecryptPassword(string ciphertext);
-    byte[] Encrypt(string plaintext);
-    string Decrypt(byte[] ciphertext);
     void CreateEntryKey();
     byte[] WrapEntryKey(byte[] wrapKey);
     void UnwrapEntryKey(byte[] wrappedKey, byte[] wrapKey);
-    void UseLegacyEntryKey();
     void ClearEntryKey();
     byte[] GenerateRandomBytes(int length);
 }
@@ -45,16 +41,7 @@ public class CryptoService : ICryptoService
     private static readonly byte[] EntryWrapKeyInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/entry-wrap-key");
     private static readonly byte[] VerifierInfo = Encoding.UTF8.GetBytes("PasswordVault/v2/verifier");
 
-    private readonly byte[] _appKey;
     private volatile byte[]? _entryKey;
-
-    public CryptoService(byte[] appKey)
-    {
-        if (appKey?.Length != KEY_LEN)
-            throw new ArgumentException($"Key must be {KEY_LEN} bytes", nameof(appKey));
-
-        _appKey = appKey;
-    }
 
     public MasterKeyMaterial DeriveMasterKeys(string password, byte[] salt)
     {
@@ -64,7 +51,7 @@ public class CryptoService : ICryptoService
             byte[] vaultKey = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VaultKeyInfo);
             byte[] entryWrapKey = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, EntryWrapKeyInfo);
             byte[] verifier = HKDF.Expand(HashAlgorithmName.SHA256, master, KEY_LEN, VerifierInfo);
-            return new MasterKeyMaterial(vaultKey, entryWrapKey, Convert.ToBase64String(verifier), Convert.ToBase64String(master));
+            return new MasterKeyMaterial(vaultKey, entryWrapKey, Convert.ToBase64String(verifier));
         }
         finally
         {
@@ -98,17 +85,11 @@ public class CryptoService : ICryptoService
     public string DecryptPassword(string ciphertext) =>
         Encoding.UTF8.GetString(Open(Convert.FromBase64String(ciphertext), UnlockedEntryKey));
 
-    public byte[] Encrypt(string plaintext) => Seal(Encoding.UTF8.GetBytes(plaintext), _appKey);
-
-    public string Decrypt(byte[] ciphertext) => Encoding.UTF8.GetString(Open(ciphertext, _appKey));
-
     public void CreateEntryKey() => _entryKey = GenerateRandomBytes(KEY_LEN);
 
     public byte[] WrapEntryKey(byte[] wrapKey) => Seal(UnlockedEntryKey, wrapKey);
 
     public void UnwrapEntryKey(byte[] wrappedKey, byte[] wrapKey) => _entryKey = Open(wrappedKey, wrapKey);
-
-    public void UseLegacyEntryKey() => _entryKey = _appKey;
 
     public void ClearEntryKey() => _entryKey = null;
 
@@ -131,7 +112,7 @@ public class CryptoService : ICryptoService
         return result;
     }
 
-    private static byte[] Open(byte[] ciphertext, byte[] key)
+    internal static byte[] Open(byte[] ciphertext, byte[] key)
     {
         if (ciphertext.Length < NONCE_LEN + TAG_LEN)
             throw new ArgumentException("Ciphertext too short.", nameof(ciphertext));
