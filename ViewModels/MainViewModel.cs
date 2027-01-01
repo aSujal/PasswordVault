@@ -11,7 +11,6 @@ using PasswordVault.Helper;
 using PasswordVault.Models;
 using PasswordVault.Services.Auth;
 using PasswordVault.Services.Database;
-using PasswordVault.Services.Sync;
 using PasswordVault.Validators;
 using ShadUI;
 
@@ -68,13 +67,11 @@ public partial class MainViewModel : ViewModelBase
     public ICommand LoginCommand { get; }
 
     private readonly IAuthService _authService;
-    private readonly SyncService _syncService;
     private readonly DatabaseService _databaseService;
 
-    public MainViewModel(IAuthService authService, SyncService syncService, DatabaseService databaseService, IServiceProvider provider, DialogManager dialogManager, ToastManager toastManager, AutoLock autoLock)
+    public MainViewModel(IAuthService authService, DatabaseService databaseService, IServiceProvider provider, DialogManager dialogManager, ToastManager toastManager, AutoLock autoLock)
     {
         _authService = authService ?? throw new ArgumentNullException(nameof(authService));
-        _syncService = syncService ?? throw new ArgumentNullException(nameof(syncService));
         _databaseService = databaseService ?? throw new ArgumentNullException(nameof(databaseService));
         _dialogManager = dialogManager ?? throw new ArgumentNullException(nameof(dialogManager));
         _toastManager = toastManager ?? throw new ArgumentNullException(nameof(toastManager));
@@ -106,7 +103,6 @@ public partial class MainViewModel : ViewModelBase
             await LockApplicationAsync();
             StatusMessage = reason;
         };
-        //_syncService.Authenticated += OnSyncStateChanged;
     }
 
     [ObservableProperty] private bool _isAppLoading = true;

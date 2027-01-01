@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using LiteDB;
@@ -33,6 +32,9 @@ public class DatabaseService : IDatabaseService
     private const string SettingsCollection = "vaultSettings";
     private const string EntryKeySetting = "entryKey";
 
+    // Versions up to 1.3.1 wrapped user.dat with this public value. It protects nothing, but without it no vault or backup from 1.3.1 opens.
+    private static readonly byte[] UserDataWrapKey = new byte[32];
+
     private readonly string _databaseFile;
     private readonly string _userDataFile;
     private readonly ICryptoService _cryptoService;
@@ -58,7 +60,7 @@ public class DatabaseService : IDatabaseService
         _cryptoService = cryptoService ?? throw new ArgumentNullException(nameof(cryptoService));
 
         _databaseFile = Path.Combine(appFolder, "vault.db");  // LiteDB file
-        _userDataFile = Path.Combine(appFolder, "user.dat");  // encrypted user blob
+        _userDataFile = Path.Combine(appFolder, "user.dat");  // salt, verifier and settings, not secret
 
         if (!Directory.Exists(appFolder)) Directory.CreateDirectory(appFolder);
     }
@@ -143,91 +145,16 @@ public class DatabaseService : IDatabaseService
     private static void WriteSetting(LiteDatabase db, string name, BsonValue value) =>
         db.GetCollection(SettingsCollection).Upsert(new BsonDocument { ["_id"] = name, ["value"] = value });
 
-    public bool LoadEntryKey(MasterKeyMaterial keys)
+    public void LoadEntryKey(MasterKeyMaterial keys)
     {
-        if (ReadSetting(OpenDatabase(), EntryKeySetting) is not { } wrappedKey)
-        {
-            _cryptoService.UseLegacyEntryKey();
-            return false;
-        }
-
+        var wrappedKey = ReadSetting(OpenDatabase(), EntryKeySetting) ?? throw new OldVaultFormatException();
         _cryptoService.UnwrapEntryKey(wrappedKey.AsBinary, keys.EntryWrapKey);
-        return true;
     }
 
-    // Only safe while no page holds entries: a cached entry saved after this would write
-    // its old ciphertext back.
-    public async Task MigrateToEntryKeyAsync(MasterKeyMaterial keys)
+    private void CreateEntryKey(MasterKeyMaterial keys)
     {
-        try
-        {
-            await BackupBeforeEntryKeyMigrationAsync();
-            ReencryptEntries(keys.EntryWrapKey);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Entry key migration failed, will retry next unlock: {ex}");
-            LoadEntryKey(keys);
-        }
-    }
-
-    private async Task BackupBeforeEntryKeyMigrationAsync()
-    {
-        if (OpenDatabase().GetCollection("passwords").Count() == 0) return;
-
-        // Closing the database merges vault-log.db into vault.db, so the copy is complete.
-        lock (_dbLock)
-        {
-            _databaseInstance?.Dispose();
-            _databaseInstance = null;
-        }
-
-        string folder = Path.Combine(Path.GetDirectoryName(_databaseFile)!, "backups");
-        await BackupDatabaseAsync(Path.Combine(folder, $"vault_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_before-upgrade.db"));
-    }
-
-    private void ReencryptEntries(byte[] entryWrapKey)
-    {
-        lock (_dbLock)
-        {
-            var db = OpenDatabase();
-            _cryptoService.CreateEntryKey();
-            db.BeginTrans();
-            try
-            {
-                var passwords = db.GetCollection("passwords");
-                foreach (var entry in passwords.FindAll().ToList())
-                {
-                    ReencryptLegacyField(entry, nameof(Password.EncryptedPassword));
-                    ReencryptLegacyField(entry, nameof(Password.TwoFactorSecret));
-                    passwords.Update(entry);
-                }
-                WriteSetting(db, EntryKeySetting, _cryptoService.WrapEntryKey(entryWrapKey));
-                db.Commit();
-            }
-            catch
-            {
-                db.Rollback();
-                throw;
-            }
-        }
-    }
-
-    private void ReencryptLegacyField(BsonDocument entry, string field)
-    {
-        if (!entry[field].IsString || entry[field].AsString.Length == 0) return;
-
-        string plaintext;
-        try
-        {
-            plaintext = _cryptoService.Decrypt(Convert.FromBase64String(entry[field].AsString));
-        }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or CryptographicException)
-        {
-            // Already unreadable before the migration: keep the bytes instead of blocking every other entry.
-            return;
-        }
-        entry[field] = _cryptoService.EncryptPassword(plaintext);
+        _cryptoService.CreateEntryKey();
+        WriteSetting(OpenDatabase(), EntryKeySetting, _cryptoService.WrapEntryKey(keys.EntryWrapKey));
     }
 
     // Convenience wrapper for callers (and tests) that don't need to interleave the vault
@@ -337,7 +264,7 @@ public class DatabaseService : IDatabaseService
         {
             CreateDefaultCategories(db);
         }
-        await MigrateToEntryKeyAsync(keys);
+        CreateEntryKey(keys);
         await SaveUserDataAsync(user);
         DatabaseInitialized?.Invoke(this, EventArgs.Empty);
         _cachedUser = user;
@@ -365,14 +292,24 @@ public class DatabaseService : IDatabaseService
         if (!File.Exists(_userDataFile)) return null;
         try
         {
-            var encryptedData = await File.ReadAllBytesAsync(_userDataFile);
-            var jsonString = _cryptoService.Decrypt(encryptedData);
-            _cachedUser = System.Text.Json.JsonSerializer.Deserialize<User>(jsonString)!;
+            _cachedUser = ParseUserData(await File.ReadAllBytesAsync(_userDataFile));
             return _cachedUser;
         }
         catch (Exception ex)
         {
             throw new InvalidOperationException("Failed to read user data", ex);
+        }
+    }
+
+    private static User ParseUserData(byte[] data)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<User>(data)!;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<User>(CryptoService.Open(data, UserDataWrapKey))!;
         }
     }
 
@@ -469,22 +406,13 @@ public class DatabaseService : IDatabaseService
         if (!File.Exists(userBlob))
             throw new FileNotFoundException("User metadata file missing in backup.", userBlob);
 
-        var encrypted = await File.ReadAllBytesAsync(userBlob);
-        var json = _cryptoService.Decrypt(encrypted);
-        var user = System.Text.Json.JsonSerializer.Deserialize<User>(json)!;
+        var user = ParseUserData(await File.ReadAllBytesAsync(userBlob));
+        if (!user.HasCurrentFormat)
+            throw new OldVaultFormatException();
 
         var keys = _cryptoService.DeriveMasterKeys(masterPassword, user.PasswordSalt);
-        bool matches = user.UsesLegacyKeyFormat
-            ? CryptoService.FixedTimeEquals(keys.LegacyHash, user.PasswordHash)
-            : CryptoService.FixedTimeEquals(keys.Verifier, user.PasswordVerifier);
-        if (!matches)
+        if (!CryptoService.FixedTimeEquals(keys.Verifier, user.PasswordVerifier))
             throw new UnauthorizedAccessException("Master password does not match backup.");
-
-        lock (_dbLock)
-        {
-            _databaseInstance?.Dispose();
-            _databaseInstance = null;
-        }
 
         // Stage both restored files as temp copies first, so a crash mid-restore leaves the
         // current vault/user.dat pair untouched rather than mixing an old vault with a new
@@ -493,6 +421,19 @@ public class DatabaseService : IDatabaseService
         string tempUser = _userDataFile + ".restore.tmp";
         File.Copy(backupPath, tempDb, overwrite: true);
         File.Copy(userBlob, tempUser, overwrite: true);
+
+        if (!HasEntryKey(tempDb, keys))
+        {
+            File.Delete(tempDb);
+            File.Delete(tempUser);
+            throw new OldVaultFormatException();
+        }
+
+        lock (_dbLock)
+        {
+            _databaseInstance?.Dispose();
+            _databaseInstance = null;
+        }
 
         if (File.Exists(_databaseFile))
         {
@@ -517,20 +458,31 @@ public class DatabaseService : IDatabaseService
         }
 
         _cachedUser = null;                      // force reload
-        // A legacy backup keeps its legacy key until the next unlock migrates it.
-        _encryptionKey = user.UsesLegacyKeyFormat ? Convert.FromBase64String(keys.LegacyHash) : keys.VaultKey;
+        _encryptionKey = keys.VaultKey;
         LoadEntryKey(keys);
     }
 
-    // Writes the encrypted user blob to a temp file without touching _userDataFile, so a
+    private static bool HasEntryKey(string vaultFile, MasterKeyMaterial keys)
+    {
+        using var db = new LiteDatabase(new ConnectionString
+        {
+            Filename = vaultFile,
+            Password = Convert.ToBase64String(keys.VaultKey)
+        });
+        return ReadSetting(db, EntryKeySetting) != null;
+    }
+
+    // Writes the user record to a temp file without touching _userDataFile, so a
     // caller can prepare it ahead of another commit (see PrepareVaultRekeyAsync) and only
     // touch the live file once everything it depends on is ready.
     public async Task<string> PrepareUserDataAsync(User user)
     {
-        var jsonString = System.Text.Json.JsonSerializer.Serialize(user);
-        var encryptedData = _cryptoService.Encrypt(jsonString);
+        // An old-format record still holds fields this version drops, and 1.3.1 needs them to upgrade the vault.
+        if (!user.HasCurrentFormat)
+            throw new OldVaultFormatException();
+
         string tempFile = _userDataFile + ".tmp";
-        await File.WriteAllBytesAsync(tempFile, encryptedData);
+        await File.WriteAllBytesAsync(tempFile, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(user));
         return tempFile;
     }
 

@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using LiteDB;
 using PasswordVault.Models;
 using PasswordVault.Services.Crypto;
 using PasswordVault.Services.Database;
@@ -34,6 +33,8 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         var user = await _databaseService.GetUserAsync();
         if (user == null)
             return false;
+        if (!user.HasCurrentFormat)
+            throw new OldVaultFormatException();
 
         var keys = _cryptoService.DeriveMasterKeys(masterPassword, user.PasswordSalt);
         if (!Matches(user, keys))
@@ -41,15 +42,8 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
 
         try
         {
-            if (user.UsesLegacyKeyFormat)
-                await MigrateLegacyVaultAsync(user, keys);
-            else
-                await _databaseService.SetEncryptionKeyAsync(keys.VaultKey);
-
-            // Until its own migration has worked, a legacy user.dat reveals the master hash,
-            // and with it the key that would protect a new entry key.
-            if (!_databaseService.LoadEntryKey(keys) && !user.UsesLegacyKeyFormat)
-                await _databaseService.MigrateToEntryKeyAsync(keys);
+            await _databaseService.SetEncryptionKeyAsync(keys.VaultKey);
+            _databaseService.LoadEntryKey(keys);
         }
         catch
         {
@@ -67,54 +61,7 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
     }
 
     private static bool Matches(User user, MasterKeyMaterial keys) =>
-        user.UsesLegacyKeyFormat
-            ? CryptoService.FixedTimeEquals(keys.LegacyHash, user.PasswordHash)
-            : CryptoService.FixedTimeEquals(keys.Verifier, user.PasswordVerifier);
-
-    // Older vaults stored the vault.db password itself in user.dat (as PasswordHash), and
-    // user.dat is not protected by the master password, so the two files together opened
-    // the vault. Re-key vault.db under the HKDF vault key and replace the stored hash with
-    // the verifier. Runs once, on the first unlock after updating.
-    private async Task MigrateLegacyVaultAsync(User user, MasterKeyMaterial keys)
-    {
-        string vaultKeyBase64 = Convert.ToBase64String(keys.VaultKey);
-        await _databaseService.SetEncryptionKeyAsync(Convert.FromBase64String(keys.LegacyHash));
-
-        // If an earlier migration committed vault.db but was interrupted before user.dat,
-        // the vault already uses the new key: just finish the user.dat half.
-        bool vaultAlreadyRekeyed = false;
-        try { _databaseService.OpenDatabase(); }
-        catch (LiteException)
-        {
-            await _databaseService.SetEncryptionKeyAsync(keys.VaultKey);
-            _databaseService.OpenDatabase(); // throws if neither key works
-            vaultAlreadyRekeyed = true;
-        }
-
-        string oldHash = user.PasswordHash;
-        user.PasswordVerifier = keys.Verifier;
-        user.PasswordHash = string.Empty;
-        try
-        {
-            string? tempVault = vaultAlreadyRekeyed ? null : await _databaseService.PrepareVaultRekeyAsync(vaultKeyBase64);
-            string tempUser = await _databaseService.PrepareUserDataAsync(user);
-
-            if (tempVault != null)
-                await _databaseService.CommitVaultRekeyAsync(tempVault, vaultKeyBase64);
-            await _databaseService.CommitUserDataAsync(tempUser, user);
-        }
-        catch (Exception ex)
-        {
-            // Nothing was committed (or only vault.db, which the fallback above recovers from
-            // next time): keep the vault usable with the key that still opens it and retry
-            // the migration on the next unlock.
-            System.Diagnostics.Debug.WriteLine($"Vault key migration failed, will retry next unlock: {ex}");
-            user.PasswordVerifier = string.Empty;
-            user.PasswordHash = oldHash;
-            try { _databaseService.OpenDatabase(); }
-            catch (LiteException) { await _databaseService.SetEncryptionKeyAsync(keys.VaultKey); }
-        }
-    }
+        CryptoService.FixedTimeEquals(keys.Verifier, user.PasswordVerifier);
 
     public async Task ChangeMasterPasswordAsync(string currentPassword, string newPassword)
     {
@@ -135,9 +82,7 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         // rebuild under the new one. Deliberately avoids ValidateMasterPasswordAsync here:
         // that method fires the Authenticated event (re-triggering page reloads and an
         // AutoBackup) which can race with the file rebuild below.
-        await _databaseService.SetEncryptionKeyAsync(user.UsesLegacyKeyFormat
-            ? Convert.FromBase64String(currentKeys.LegacyHash)
-            : currentKeys.VaultKey);
+        await _databaseService.SetEncryptionKeyAsync(currentKeys.VaultKey);
         _databaseService.LoadEntryKey(currentKeys);
 
         byte[] newSalt = _cryptoService.GenerateRandomBytes(16);
@@ -151,7 +96,6 @@ public partial class AuthService(ICryptoService cryptoService, DatabaseService d
         // where the two files disagree about which password is current.
         string tempVault = await _databaseService.PrepareVaultRekeyAsync(newVaultKey, newKeys.EntryWrapKey);
 
-        user.PasswordHash = string.Empty;
         user.PasswordVerifier = newKeys.Verifier;
         user.PasswordSalt = newSalt;
         string tempUser = await _databaseService.PrepareUserDataAsync(user);

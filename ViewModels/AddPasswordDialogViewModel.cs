@@ -14,7 +14,6 @@ using PasswordVault.Services;
 using PasswordVault.Services.Auth;
 using PasswordVault.Services.Crypto;
 using PasswordVault.Services.Database;
-using PasswordVault.Services.Sync;
 using PasswordVault.Services.AI;
 using PasswordVault.Services.Totp;
 using ShadUI;

@@ -12,7 +12,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using PasswordVault.Models;
 using PasswordVault.Services.Auth;
-using PasswordVault.Services.Crypto;
 using PasswordVault.Services.Database;
 
 namespace PasswordVault.Services.AI;
@@ -24,18 +23,12 @@ public class AiCategorizationService : IAiCategorizationService
 
     private const string SettingName = "aiSettings";
 
-    private static readonly string LegacySettingsFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PasswordManager", "ai_settings.dat");
-
     private readonly HttpClient _http;
-    private readonly ICryptoService _cryptoService;
     private readonly DatabaseService _databaseService;
 
-    public AiCategorizationService(IHttpClientFactory httpClientFactory, ICryptoService cryptoService,
-        DatabaseService databaseService, IAuthService authService)
+    public AiCategorizationService(IHttpClientFactory httpClientFactory, DatabaseService databaseService, IAuthService authService)
     {
         _http = httpClientFactory.CreateClient("Ai");
-        _cryptoService = cryptoService;
         _databaseService = databaseService;
         authService.Authenticated += (_, _) => ReplaceSettings(LoadSettings());
         authService.Locked += (_, _) => ReplaceSettings(new AiSettings());
@@ -69,31 +62,12 @@ public class AiCategorizationService : IAiCategorizationService
     {
         try
         {
-            var json = _databaseService.GetVaultSetting(SettingName) ?? MoveLegacySettingsIntoVault();
-            DeleteLegacySettingsFile();
+            var json = _databaseService.GetVaultSetting(SettingName);
             return json == null ? new AiSettings() : JsonSerializer.Deserialize<AiSettings>(json) ?? new AiSettings();
         }
         catch (Exception)
         {
             return new AiSettings(); // Unreadable settings just leave AI switched off
-        }
-    }
-
-    private string? MoveLegacySettingsIntoVault()
-    {
-        if (!File.Exists(LegacySettingsFile)) return null;
-
-        var json = _cryptoService.Decrypt(File.ReadAllBytes(LegacySettingsFile));
-        _databaseService.SaveVaultSetting(SettingName, json);
-        return json;
-    }
-
-    private static void DeleteLegacySettingsFile()
-    {
-        try { File.Delete(LegacySettingsFile); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The next unlock tries again.
         }
     }
 
